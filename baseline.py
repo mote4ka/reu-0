@@ -285,7 +285,7 @@ def canonical_decisions(records):
     return [record.decision for record in records if record.record_id == record.decision.operation.record_id]
 
 
-def link_complaints(path, train, train_end, *, follow_up=None):
+def link_complaints(path, train, train_end, *, follow_up=None, kinds=None):
     by_transaction = defaultdict(list)
     for decision in train:
         op = decision.operation
@@ -295,6 +295,8 @@ def link_complaints(path, train, train_end, *, follow_up=None):
     matches = set()
     audit = Counter()
     for row in read_rows(path):
+        if kinds is not None and row["complaint_type"] not in kinds:
+            continue
         tx_id = text_key(row["transaction_id"])
         client = party_id(row["client_id"])
         created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
