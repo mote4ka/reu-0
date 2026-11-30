@@ -1,0 +1,85 @@
+"""Compare extra categories from the ETL snapshot on temporal validation weeks."""
+
+import argparse
+from collections import Counter
+from datetime import timedelta
+from pathlib import Path
+
+import duckdb
+import numpy as np
+from sklearn.preprocessing import OneHotEncoder
+from threadpoolctl import threadpool_limits
+
+from baseline import canonical_decisions, link_complaint_rows, moscow_day
+from checkpoint2_analysis import simulate_queue
+from compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshold_for_budget
+from etl_blacklotus import read_prepared
+from optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
+
+
+BASE = "Текущий бустинг"
+VARIANTS = {
+    BASE: (),
+    "Категория продавца и тип операции": (0, 1),
+    "Семейство ОС": (2,),
+    "Валюта и статусы разбора": (3, 4, 5),
+}
+LIMIT = 40
+
+
+def compare(directory):
+    records, matrices, complaints = read_prepared(directory)
+    train = canonical_decisions(records["train"])
+    base = matrices["train"][WEAK_VENDOR]
+    with duckdb.connect() as con:
+        rows = con.execute("""
+            SELECT record_id, coalesce(merchant_category, ''), coalesce(transaction_type, ''),
+                   coalesce(split_part(device_os, ' ', 1), ''), event_time_status, city_status, coalesce(currency, '')
+            FROM read_parquet(?) WHERE split = 'train' AND NOT duplicate ORDER BY source_row
+        """, [str(directory / "operations.parquet")]).fetchall()
+    if [row[0] for row in rows] != [d.operation.record_id for d in train]:
+        raise ValueError("Категории и признаки пришли в разном порядке")
+    categories = np.asarray([row[1:] for row in rows])
+    days = np.asarray([moscow_day(d.operation.received_at).toordinal() for d in train])
+    train_end = records["train"][-1].received_at
+    links, _ = link_complaint_rows(complaints, train, train_end, follow_up=FOLLOW_UP)
+    claimed = np.asarray([d.operation.record_id in links for d in train])
+    first_day = moscow_day(train_end - FOLLOW_UP) - timedelta(days=3 * FOLD_DAYS)
+    total = {variant: Counter() for variant in VARIANTS}
+
+    print("Период\tВариант\tЖалоб в top-40\tЖалоб в очереди\tПроверок\tЖалоб в периоде")
+    with threadpool_limits(limits=1):
+        for week in range(3):
+            start = first_day + timedelta(days=week * FOLD_DAYS)
+            boundaries = (start - timedelta(days=FOLD_DAYS), start, start + timedelta(days=FOLD_DAYS))
+            fit_end, calibration_end, validation_end = np.searchsorted(days, [day.toordinal() for day in boundaries])
+            if not 0 < fit_end < calibration_end < validation_end:
+                raise ValueError("Недостаточно данных до и после калибровки")
+            calibration = slice(fit_end, calibration_end)
+            evaluation = slice(calibration_end, validation_end)
+            mature, labels = known_training_feedback(train, complaints, fit_end)
+
+            for name, columns in VARIANTS.items():
+                matrix = base
+                if columns:
+                    selected = categories[:, columns]
+                    encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+                    encoder.fit(selected[:mature])
+                    matrix = np.column_stack((base, encoder.transform(selected)))
+                reference, scores = weak_scores(matrix[:mature], labels, matrix[calibration], matrix[evaluation])
+                threshold = threshold_for_budget(reference, len(set(days[calibration])), limit=LIMIT)
+                queue = sum(simulate_queue(train[evaluation], scores, threshold, LIMIT, links).values(), Counter())
+                top, _ = complaints_at_budget(scores, days[evaluation], claimed[evaluation], LIMIT)
+                counts = dict(top=top, found=queue["admitted_with_complaint"], reviewed=queue["admitted"],
+                              complaints=int(np.count_nonzero(claimed[evaluation])))
+                total[name].update(counts)
+                print(start, name, *counts.values(), sep="\t", flush=True)
+
+    for name, counts in total.items():
+        print("Все недели", name, *counts.values(), sep="\t")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--etl-dir", type=Path, default=Path(__file__).resolve().parent / "outputs" / "etl")
+    compare(parser.parse_args().etl_dir)

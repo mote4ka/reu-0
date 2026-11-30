@@ -14,7 +14,8 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from threadpoolctl import threadpool_limits
 
 from baseline import (
-    Replay, canonical_decisions, history_window, link_complaints, load_vendor, moscow_day, number, read_rows, text_key,
+    Replay, canonical_decisions, history_window, link_complaint_rows, link_complaints, load_vendor, moscow_day,
+    number, read_rows, text_key,
 )
 from checkpoint2_analysis import ensemble_scores, observe_sender, simulate_queue
 from compare_models import (
@@ -34,6 +35,14 @@ CANDIDATES = (WEAK_SIMPLE, WEAK_HISTORY, WEAK_VENDOR, BLEND)
 WINDOW_5M = timedelta(minutes=5)
 WINDOW_60M = timedelta(hours=1)
 CHANNELS = ("mobile_app", "web", "atm", "pos", "api")
+MODEL_FEATURE_COLUMNS = (
+    "amount_rub", "sender_operations_5m", "sender_operations_60m", "balance_share",
+    "receiver_inactive_days", "receiver_senders_60m", "sender_age_days", "receiver_age_days",
+    "amount_to_median_30d", "known_device_30d", "sender_operations_15m", "city_switch_15m",
+    "sender_recipients_60m", "same_receiver_operations_60m", "new_device_60m", "new_ip_60m",
+    "device_senders_60m", "ip_senders_60m", "receiver_senders_5m",
+    *(f"channel_{name}" for name in CHANNELS),
+)
 EXPLICIT_DENIAL = {"не совершал операцию", "карта у меня, операцию не делал"}
 
 
@@ -155,7 +164,8 @@ def known_training_feedback(train, complaints_file, fit_end):
     cutoff = train[fit_end].operation.received_at
     matured_end = bisect_left(train, cutoff - FOLLOW_UP, hi=fit_end, key=lambda d: d.operation.received_at)
     matured = train[:matured_end]
-    linked, _ = link_complaints(complaints_file, matured, cutoff, follow_up=FOLLOW_UP)
+    rows = read_rows(complaints_file) if isinstance(complaints_file, Path) else complaints_file
+    linked, _ = link_complaint_rows(rows, matured, cutoff, follow_up=FOLLOW_UP)
     labels = np.array([d.operation.record_id in linked for d in matured])
     return matured_end, labels
 
