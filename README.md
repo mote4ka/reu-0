@@ -33,3 +33,4 @@ python3 -m blacklotus.combined_model
 - [ТЗ кейса](docs/Кейс5_MLOps_антифрод_BlackLotus.docx) требует `requirements.txt` и запуск ноутбука на бесплатном Colab за 30 минут. Жюри может повторить запуск обычным `pip`. В активном локальном окружении можно использовать `uv pip install -r requirements.txt`.
 - [Модели и команды запуска](docs/models.md), [аудит бустинга](docs/model-review.md) и [подготовка данных в Parquet](docs/etl.md).
 - [Архитектура](docs/architecture.md) и [материалы второго чекпоинта](docs/checkpoint-2.md).
+- [Приоритетная очередь аналитиков](docs/analyst-queue.md) с дневной квотой, сравнением на одной неделе и разбором перегрузки.
