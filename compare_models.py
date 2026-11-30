@@ -4,10 +4,12 @@ import argparse
 import math
 import re
 import warnings
-from collections import Counter
+from bisect import bisect_left, insort_right
+from collections import Counter, defaultdict
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 from sklearn.exceptions import ConvergenceWarning
@@ -25,10 +27,13 @@ from isolation_forest import isolation_anomalies, operation_features
 
 FOLD_DAYS = 7
 FOLLOW_UP = timedelta(days=3)
+SENDER_AMOUNT_WINDOW = timedelta(days=30)
+MIN_SENDER_AMOUNTS = 3
 LEPRIDUDE_RATES = {"RUB": 1, "РУБ": 1, "₽": 1, "643": 1, "USD": 82, "EUR": 95}
 LEPRIDUDE_NUMBER = re.compile(r"[^0-9.\-]")
 RULES = "Правила"
 FOREST = "Isolation Forest"
+FOREST_WITH_SENDER_AMOUNT = "Isolation Forest + медиана суммы отправителя"
 AUTOENCODER = "Автоэнкодер Lepridude"
 SHARED_AUTOENCODER = "Автоэнкодер с общей очисткой и историей"
 ORIGINAL_MODELS = (RULES, FOREST, AUTOENCODER)
@@ -96,11 +101,29 @@ def shared_autoencoder_features(row, op, forest, context):
     ) + (forest[1], forest[2], forest[5])
 
 
-def collect_model_data(path, replay, *, include_reference=False):
+def observe_sender_amount(history, operation):
+    """Score against known earlier events, then remember this operation's amount."""
+    amount = operation.amount_rub
+    if amount is None or amount <= 0 or not math.isfinite(amount):
+        return np.nan
+    event_at = operation.event_at
+    start = bisect_left(history, (event_at - SENDER_AMOUNT_WINDOW,))
+    stop = bisect_left(history, (event_at,))
+    ratio = np.nan
+    if stop - start >= MIN_SENDER_AMOUNTS:
+        ratio = amount / median(previous_amount for _, previous_amount in history[start:stop])
+    insort_right(history, (event_at, amount))
+    return ratio
+
+
+def collect_model_data(path, replay, *, include_reference=False, include_sender_amount=False):
     audit = Counter()
     records = []
     models = ORIGINAL_MODELS + (SHARED_AUTOENCODER,) if include_reference else (FOREST, SHARED_AUTOENCODER)
     features = {name: [] for name in models}
+    if include_sender_amount:
+        features[FOREST_WITH_SENDER_AMOUNT] = []
+        sender_amounts = defaultdict(list)
     for row in read_rows(path):
         record = replay.process(row, audit)
         records.append(record)
@@ -112,6 +135,9 @@ def collect_model_data(path, replay, *, include_reference=False):
         context = autoencoder_context(row, op)
         features[FOREST].append(forest)
         features[SHARED_AUTOENCODER].append(shared_autoencoder_features(row, op, forest, context))
+        if include_sender_amount:
+            ratio = observe_sender_amount(sender_amounts[op.sender], op) if op.sender else np.nan
+            features[FOREST_WITH_SENDER_AMOUNT].append(forest + (ratio,))
         if include_reference:
             features[RULES].append(decision.score)
             features[AUTOENCODER].append(legacy_autoencoder_features(row, context))
@@ -163,6 +189,11 @@ def score_distributions(matrices, fit, calibrate, validate):
                             (SHARED_AUTOENCODER, autoencoder_anomalies)):
         matrix = matrices[name]
         distributions[name] = fit_model(matrix[fit], matrix[calibrate], matrix[validate])
+    if FOREST_WITH_SENDER_AMOUNT in matrices:
+        extended = matrices[FOREST_WITH_SENDER_AMOUNT]
+        distributions[FOREST_WITH_SENDER_AMOUNT] = isolation_anomalies(
+            extended[fit], extended[calibrate], extended[validate]
+        )
     calibration_rarity = {
         name: rarity(calibration, calibration) for name, (calibration, _) in distributions.items()
     }
@@ -186,9 +217,11 @@ def complaints_at_budget(scores, days, complaints, budget):
     return hit_count, reviewed
 
 
-def compare(data_dir, budget):
+def compare(data_dir, budget, *, include_sender_amount=False):
     replay = Replay(load_vendor(data_dir / "vendor_scores.csv"))
-    records, matrices = collect_model_data(data_dir / "train.csv", replay, include_reference=True)
+    records, matrices = collect_model_data(
+        data_dir / "train.csv", replay, include_reference=True, include_sender_amount=include_sender_amount
+    )
     decisions, train_end = canonical_decisions(records), replay.last_arrival
     if train_end is None:
         raise ValueError("train.csv пуст")
@@ -201,6 +234,8 @@ def compare(data_dir, budget):
     reviewed_per_fold = []
     complaints_per_fold = []
     queue_models = (FOREST, SHARED_AUTOENCODER, SUBMISSION_ENSEMBLE)
+    if include_sender_amount:
+        queue_models += (FOREST_WITH_SENDER_AMOUNT,)
     queue_summary = {name: Counter() for name in queue_models}
     queue_rows = []
 
@@ -215,6 +250,10 @@ def compare(data_dir, budget):
         validation = slice(cal_end, val_end)
         print(f"Период {start} — {stop - timedelta(days=1)} · обучение: {fit_end:,} · "
               f"калибровка: {cal_end - fit_end:,} · проверка: {val_end - cal_end:,}", flush=True)
+        if include_sender_amount:
+            ratios = matrices[FOREST_WITH_SENDER_AMOUNT][validation, -1]
+            count = np.count_nonzero(np.isfinite(ratios))
+            print(f"Признак суммы доступен для {count:,} из {len(ratios):,} операций ({count / len(ratios):.1%})")
         calibration = slice(fit_end, cal_end)
         distributions = score_distributions(matrices, slice(0, fit_end), calibration, validation)
         for model, (_, values) in distributions.items():
@@ -265,10 +304,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
     parser.add_argument("--budget", type=int, default=REVIEW_LIMIT)
+    parser.add_argument(
+        "--sender-amount-experiment", action="store_true",
+        help="сравнить Isolation Forest с отношением суммы к медиане отправителя",
+    )
     args = parser.parse_args()
     if not 0 < args.budget <= REVIEW_LIMIT:
         parser.error(f"--budget должен быть от 1 до {REVIEW_LIMIT}")
-    compare(args.data_dir, args.budget)
+    compare(args.data_dir, args.budget, include_sender_amount=args.sender_amount_experiment)
 
 
 if __name__ == "__main__":
