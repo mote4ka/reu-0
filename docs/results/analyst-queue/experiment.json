@@ -1,0 +1,124 @@
+{
+  "limit": 40,
+  "timezone": "Europe/Moscow",
+  "strict_quantile": 0.25,
+  "tuning": [
+    {
+      "quantile": null,
+      "reviewed": 448,
+      "with_complaint": 68
+    },
+    {
+      "quantile": 0.25,
+      "reviewed": 447,
+      "with_complaint": 71
+    },
+    {
+      "quantile": 0.5,
+      "reviewed": 440,
+      "with_complaint": 67
+    },
+    {
+      "quantile": 0.75,
+      "reviewed": 417,
+      "with_complaint": 66
+    }
+  ],
+  "tuning_periods": [
+    [
+      "2026-09-23",
+      "2026-09-30"
+    ],
+    [
+      "2026-09-30",
+      "2026-10-07"
+    ]
+  ],
+  "tuning_feedback_cutoff": "2026-10-10T00:00:00+03:00",
+  "validation_feedback_cutoff": "2026-10-20T00:00:00+03:00",
+  "first_test_received_msk": "2026-10-20T13:58:53.802000+03:00",
+  "last_test_received_msk": "2026-11-01T10:10:54.123000+03:00",
+  "etl_manifest_sha256": "8ee06203a0b4df228c9b9035459a817eb397e2f6249fb00440ed47ef977dea00",
+  "validation": {
+    "start": "2026-10-10",
+    "stop_exclusive": "2026-10-17",
+    "forecast_history_start": "2026-10-03",
+    "normal": 0.22167373626355852,
+    "strict": 0.41736372558494667,
+    "peak_day": "2026-10-15",
+    "opening_normal": null,
+    "opening_strict": null,
+    "switch_record_id": null,
+    "median_remaining_at_local_hour": {
+      "00:00": 31,
+      "01:00": 30,
+      "02:00": 28,
+      "03:00": 28,
+      "04:00": 26,
+      "05:00": 25,
+      "06:00": 24,
+      "07:00": 23,
+      "08:00": 22,
+      "09:00": 19,
+      "10:00": 17,
+      "11:00": 17,
+      "12:00": 16,
+      "13:00": 12,
+      "14:00": 11,
+      "15:00": 11,
+      "16:00": 7,
+      "17:00": 7,
+      "18:00": 7,
+      "19:00": 6,
+      "20:00": 4,
+      "21:00": 2,
+      "22:00": 0,
+      "23:00": 0
+    }
+  },
+  "test": {
+    "start": "2026-10-20",
+    "stop_exclusive": "2026-11-02",
+    "forecast_history_start": "2026-10-13",
+    "normal": 0.2969161828305805,
+    "strict": 0.42597533467603477,
+    "peak_day": "2026-10-28",
+    "opening_normal": 0.29141219139260427,
+    "opening_strict": 0.41774649546226744,
+    "switch_record_id": "p3-4030458",
+    "median_remaining_at_local_hour": {
+      "00:00": 36,
+      "01:00": 32,
+      "02:00": 32,
+      "03:00": 32,
+      "04:00": 29,
+      "05:00": 29,
+      "06:00": 29,
+      "07:00": 29,
+      "08:00": 23,
+      "09:00": 23,
+      "10:00": 22,
+      "11:00": 19,
+      "12:00": 19,
+      "13:00": 15,
+      "14:00": 13,
+      "15:00": 8,
+      "16:00": 8,
+      "17:00": 8,
+      "18:00": 8,
+      "19:00": 7,
+      "20:00": 5,
+      "21:00": 1,
+      "22:00": 0,
+      "23:00": 0
+    }
+  },
+  "files": {
+    "test_daily.csv": "0338ddef44b8c5c0f109a3c218470bf56c21452063c03df2bb45715f1c3f415d",
+    "test_decisions.csv": "5482d4ea2658dd2ba66cf8c0db42daa29859c51c333e5ccce8cc76becaed9567",
+    "test_peak.csv": "41f18717db08c1d0ffc0b1cbcc7f082ca6b8b601ec6adfeee4455318d5f0192e",
+    "validation_daily.csv": "15c39373fdb44caeda276cb8ac0dad8259dac0a3ad0d11d94993378a53fb0b76",
+    "validation_decisions.csv": "a884c355692a21a74afae3187de618f896129587dc9d7a4273aefc5c59d50659",
+    "validation_peak.csv": "cb8d3b5c7a310c4754d23355db79afcaa286223bd409637f5d21b34c646e7530"
+  }
+}
