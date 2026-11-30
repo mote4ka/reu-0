@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.preprocessing import OneHotEncoder
 from threadpoolctl import threadpool_limits
 
 from .baseline import (
@@ -237,7 +238,11 @@ def validate(train, matrices, complaints_file, train_end):
     return winner, recent[(40, winner)]["top"] > recent[(40, BASELINE)]["top"]
 
 
-def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file):
+def fit_category_encoder(training_categories):
+    return OneHotEncoder(handle_unknown="ignore", sparse_output=False).fit(training_categories)
+
+
+def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file, *, categories=None):
     if not train or not test_records:
         raise ValueError("Для выгрузки нужны непустые train.csv и test.csv")
     test = canonical_decisions(test_records)
@@ -258,7 +263,15 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
     learner = WEAK_VENDOR if name == BLEND else name
     matrix = train_matrix[learner]
     mature, labels = known_training_feedback(train, complaints_file, fit_end)
-    reference, score = weak_scores(matrix[:mature], labels, matrix[calibration], prediction_matrix(learner))
+    fit, calibrate, predict = matrix[:mature], matrix[calibration], prediction_matrix(learner)
+    if categories is not None:
+        train_categories, test_categories = categories
+        encoder = fit_category_encoder(train_categories[:mature])
+        target_categories = np.vstack((test_categories, train_categories[inherited]))
+        fit = np.column_stack((fit, encoder.transform(train_categories[:mature])))
+        calibrate = np.column_stack((calibrate, encoder.transform(train_categories[calibration])))
+        predict = np.column_stack((predict, encoder.transform(target_categories)))
+    reference, score = weak_scores(fit, labels, calibrate, predict)
     if name == BLEND:
         forest = train_matrix[FOREST]
         forest_reference, forest_score = isolation_anomalies(forest[:fit_end], forest[calibration], prediction_matrix(FOREST))
@@ -269,6 +282,8 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
     write_predictions(path, test_records, selected)
     counts = sum(simulate_queue(test, score[:len(test)], threshold, 40).values(), Counter())
     labels = sum(r.decision.operation.record_id in selected for r in test_records)
+    if categories is not None:
+        print(f"Категория продавца и тип операции · порог {threshold:.10f}")
     print(f"Кандидат {path.name} · {len(test_records):,} строк · {labels:,} меток 1 · "
           f"{counts['candidates']:,} уникальных кандидатов · {counts['admitted']:,} в очередь · {counts['overflow']:,} сверх лимита")
 

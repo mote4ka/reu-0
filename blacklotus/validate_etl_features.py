@@ -7,7 +7,6 @@ from pathlib import Path
 
 import duckdb
 import numpy as np
-from sklearn.preprocessing import OneHotEncoder
 from threadpoolctl import threadpool_limits
 
 from .baseline import canonical_decisions, link_complaint_rows, moscow_day
@@ -15,7 +14,9 @@ from .checkpoint2_analysis import simulate_queue
 from .compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshold_for_budget
 from .contextual_velocity import contextual_percentiles
 from .etl_blacklotus import read_prepared
-from .optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_VENDOR, known_training_feedback, weak_scores
+from .optimize_blacklotus import (
+    MODEL_FEATURE_COLUMNS, WEAK_VENDOR, fit_category_encoder, known_training_feedback, weak_scores,
+)
 from .paths import OUTPUTS_DIR
 from .relationship_features import RelationshipHistory
 from .velocity import SenderVelocity
@@ -124,8 +125,7 @@ def compare(directory, *, include_velocity=False, include_contextual=False, incl
                 matrix = numeric_variants.get(name, base)
                 if columns:
                     selected = categories[:, columns]
-                    encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
-                    encoder.fit(selected[:mature])
+                    encoder = fit_category_encoder(selected[:mature])
                     matrix = np.column_stack((matrix, encoder.transform(selected)))
                 observed = usable_columns(matrix[:mature])
                 if not observed.all():
