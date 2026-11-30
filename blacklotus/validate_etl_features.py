@@ -17,22 +17,27 @@ from .contextual_velocity import contextual_percentiles
 from .etl_blacklotus import read_prepared
 from .optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_VENDOR, known_training_feedback, weak_scores
 from .paths import OUTPUTS_DIR
+from .relationship_features import RelationshipHistory
 from .velocity import SenderVelocity
 
 
 BASE = "Текущий бустинг"
+CATEGORY = "Категория продавца и тип операции"
 VARIANTS = {
     BASE: (),
-    "Категория продавца и тип операции": (0, 1),
+    CATEGORY: (0, 1),
     "Семейство ОС": (2,),
     "Валюта и статусы разбора": (3, 4, 5),
 }
 LIMIT = 40
 VELOCITY = "Всплеск активности отправителя"
 CONTEXTUAL = "Эмпирический процентиль активности"
+PAIR = "Новизна пары отправитель–получатель"
+INBOUND = "Новые отправители получателю за 15 минут"
+RELATIONSHIPS = "Категория, тип и признаки связи"
 
 
-def compare(directory, *, include_velocity=False, include_contextual=False):
+def compare(directory, *, include_velocity=False, include_contextual=False, include_relationships=False):
     records, matrices, complaints = read_prepared(directory)
     train = canonical_decisions(records["train"])
     base = matrices["train"][WEAK_VENDOR]
@@ -48,6 +53,12 @@ def compare(directory, *, include_velocity=False, include_contextual=False):
         recent_counts = base[:, MODEL_FEATURE_COLUMNS.index("sender_operations_5m")]
         context = contextual_percentiles(train, recent_counts)
         numeric_variants[CONTEXTUAL] = np.column_stack((base, context))
+    if include_relationships:
+        history = RelationshipHistory()
+        relationships = np.asarray([history.observe(decision.operation) for decision in train])
+        numeric_variants[PAIR] = np.column_stack((base, relationships[:, :2]))
+        numeric_variants[INBOUND] = np.column_stack((base, relationships[:, 2:]))
+        numeric_variants[RELATIONSHIPS] = np.column_stack((base, relationships))
     with duckdb.connect() as con:
         rows = con.execute("""
             SELECT record_id, coalesce(merchant_category, ''), coalesce(transaction_type, ''),
@@ -63,6 +74,13 @@ def compare(directory, *, include_velocity=False, include_contextual=False):
     claimed = np.asarray([d.operation.record_id in links for d in train])
     first_day = moscow_day(train_end - FOLLOW_UP) - timedelta(days=3 * FOLD_DAYS)
     variants = VARIANTS | dict.fromkeys(numeric_variants, ())
+    if include_relationships:
+        variants[RELATIONSHIPS] = variants[CATEGORY]
+    detailed_variants = set()
+    if include_contextual:
+        detailed_variants.update((BASE, VELOCITY, CONTEXTUAL))
+    if include_relationships:
+        detailed_variants.update((BASE, CATEGORY, PAIR, INBOUND, RELATIONSHIPS))
     total = {variant: Counter() for variant in variants}
 
     print("Период\tВариант\tЖалоб в top-40\tЖалоб в очереди\tПроверок\tЖалоб в периоде")
@@ -78,8 +96,8 @@ def compare(directory, *, include_velocity=False, include_contextual=False):
             mature, labels = known_training_feedback(train, complaints, fit_end)
 
             for name, matrix in numeric_variants.items():
-                coverage = np.isfinite(matrix[evaluation, -1]).mean()
-                print(f"# {start} · {name} · покрытие {coverage:.1%}")
+                coverage = np.isfinite(matrix[evaluation, base.shape[1]:]).mean(axis=0)
+                print(f"# {start} · {name} · покрытие " + " / ".join(f"{value:.1%}" for value in coverage))
 
             for name, columns in variants.items():
                 matrix = numeric_variants.get(name, base)
@@ -87,7 +105,7 @@ def compare(directory, *, include_velocity=False, include_contextual=False):
                     selected = categories[:, columns]
                     encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
                     encoder.fit(selected[:mature])
-                    matrix = np.column_stack((base, encoder.transform(selected)))
+                    matrix = np.column_stack((matrix, encoder.transform(selected)))
                 reference, scores = weak_scores(matrix[:mature], labels, matrix[calibration], matrix[evaluation])
                 threshold = threshold_for_budget(reference, len(set(days[calibration])), limit=LIMIT)
                 daily = simulate_queue(train[evaluation], scores, threshold, LIMIT, links)
@@ -97,7 +115,7 @@ def compare(directory, *, include_velocity=False, include_contextual=False):
                               complaints=int(np.count_nonzero(claimed[evaluation])))
                 total[name].update(counts)
                 print(start, name, *counts.values(), sep="\t", flush=True)
-                if include_contextual and name in (BASE, VELOCITY, CONTEXTUAL):
+                if name in detailed_variants:
                     for day, daily_counts in sorted(daily.items()):
                         print("День", day, name, daily_counts["admitted"],
                               daily_counts["admitted_with_complaint"], sep="\t")
@@ -111,5 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
     parser.add_argument("--velocity", action="store_true", help="сравнить признак всплеска активности")
     parser.add_argument("--contextual", action="store_true", help="сравнить пуассоновский и контекстный признаки")
+    parser.add_argument("--relationships", action="store_true", help="проверить признаки связи отправителя и получателя")
     args = parser.parse_args()
-    compare(args.etl_dir, include_velocity=args.velocity or args.contextual, include_contextual=args.contextual)
+    compare(args.etl_dir, include_velocity=args.velocity or args.contextual, include_contextual=args.contextual,
+            include_relationships=args.relationships)
