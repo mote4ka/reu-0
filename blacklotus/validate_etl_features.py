@@ -13,9 +13,11 @@ from threadpoolctl import threadpool_limits
 from .baseline import canonical_decisions, link_complaint_rows, moscow_day
 from .checkpoint2_analysis import simulate_queue
 from .compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshold_for_budget
+from .contextual_velocity import contextual_percentiles
 from .etl_blacklotus import read_prepared
-from .optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
+from .optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_VENDOR, known_training_feedback, weak_scores
 from .paths import OUTPUTS_DIR
+from .velocity import SenderVelocity
 
 
 BASE = "Текущий бустинг"
@@ -26,12 +28,26 @@ VARIANTS = {
     "Валюта и статусы разбора": (3, 4, 5),
 }
 LIMIT = 40
+VELOCITY = "Всплеск активности отправителя"
+CONTEXTUAL = "Эмпирический процентиль активности"
 
 
-def compare(directory):
+def compare(directory, *, include_velocity=False, include_contextual=False):
     records, matrices, complaints = read_prepared(directory)
     train = canonical_decisions(records["train"])
     base = matrices["train"][WEAK_VENDOR]
+    numeric_variants = {}
+    if include_velocity:
+        history = SenderVelocity()
+        signal = np.asarray([
+            history.observe(decision.operation.sender, decision.operation.event_at)
+            for decision in train
+        ])
+        numeric_variants[VELOCITY] = np.column_stack((base, signal))
+    if include_contextual:
+        recent_counts = base[:, MODEL_FEATURE_COLUMNS.index("sender_operations_5m")]
+        context = contextual_percentiles(train, recent_counts)
+        numeric_variants[CONTEXTUAL] = np.column_stack((base, context))
     with duckdb.connect() as con:
         rows = con.execute("""
             SELECT record_id, coalesce(merchant_category, ''), coalesce(transaction_type, ''),
@@ -46,7 +62,8 @@ def compare(directory):
     links, _ = link_complaint_rows(complaints, train, train_end, follow_up=FOLLOW_UP)
     claimed = np.asarray([d.operation.record_id in links for d in train])
     first_day = moscow_day(train_end - FOLLOW_UP) - timedelta(days=3 * FOLD_DAYS)
-    total = {variant: Counter() for variant in VARIANTS}
+    variants = VARIANTS | dict.fromkeys(numeric_variants, ())
+    total = {variant: Counter() for variant in variants}
 
     print("Период\tВариант\tЖалоб в top-40\tЖалоб в очереди\tПроверок\tЖалоб в периоде")
     with threadpool_limits(limits=1):
@@ -60,8 +77,12 @@ def compare(directory):
             evaluation = slice(calibration_end, validation_end)
             mature, labels = known_training_feedback(train, complaints, fit_end)
 
-            for name, columns in VARIANTS.items():
-                matrix = base
+            for name, matrix in numeric_variants.items():
+                coverage = np.isfinite(matrix[evaluation, -1]).mean()
+                print(f"# {start} · {name} · покрытие {coverage:.1%}")
+
+            for name, columns in variants.items():
+                matrix = numeric_variants.get(name, base)
                 if columns:
                     selected = categories[:, columns]
                     encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
@@ -69,12 +90,17 @@ def compare(directory):
                     matrix = np.column_stack((base, encoder.transform(selected)))
                 reference, scores = weak_scores(matrix[:mature], labels, matrix[calibration], matrix[evaluation])
                 threshold = threshold_for_budget(reference, len(set(days[calibration])), limit=LIMIT)
-                queue = sum(simulate_queue(train[evaluation], scores, threshold, LIMIT, links).values(), Counter())
+                daily = simulate_queue(train[evaluation], scores, threshold, LIMIT, links)
+                queue = sum(daily.values(), Counter())
                 top, _ = complaints_at_budget(scores, days[evaluation], claimed[evaluation], LIMIT)
                 counts = dict(top=top, found=queue["admitted_with_complaint"], reviewed=queue["admitted"],
                               complaints=int(np.count_nonzero(claimed[evaluation])))
                 total[name].update(counts)
                 print(start, name, *counts.values(), sep="\t", flush=True)
+                if include_contextual and name in (BASE, VELOCITY, CONTEXTUAL):
+                    for day, daily_counts in sorted(daily.items()):
+                        print("День", day, name, daily_counts["admitted"],
+                              daily_counts["admitted_with_complaint"], sep="\t")
 
     for name, counts in total.items():
         print("Все недели", name, *counts.values(), sep="\t")
@@ -83,4 +109,7 @@ def compare(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
-    compare(parser.parse_args().etl_dir)
+    parser.add_argument("--velocity", action="store_true", help="сравнить признак всплеска активности")
+    parser.add_argument("--contextual", action="store_true", help="сравнить пуассоновский и контекстный признаки")
+    args = parser.parse_args()
+    compare(args.etl_dir, include_velocity=args.velocity or args.contextual, include_contextual=args.contextual)

@@ -19,7 +19,6 @@ from .validate_review_queue import WEEK, daily_rows, known_complaints, midnight,
 
 
 def model_inputs(directory, train, base, mature):
-    # Both functions come from the companion feature experiment. Import after selecting its checkout.
     from .contextual_velocity import contextual_percentiles
     from .velocity import SenderVelocity
 
@@ -89,12 +88,13 @@ if __name__ == "__main__":
     import blacklotus
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--feature-repo", type=Path, required=True, help="Каталог ветки Lepridude-velocity-feature")
+    parser.add_argument("--feature-repo", type=Path, help="При необходимости использовать другую копию модулей признаков")
     parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
     parser.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "queue-features")
     args = parser.parse_args()
-    feature_package = args.feature_repo.resolve() / "blacklotus"
-    if not all((feature_package / name).is_file() for name in ("velocity.py", "contextual_velocity.py")):
-        parser.error("В указанном каталоге отсутствуют модули признаков ветки Lepridude-velocity-feature")
-    blacklotus.__path__.append(str(feature_package))
+    if args.feature_repo is not None:
+        feature_package = args.feature_repo.resolve() / "blacklotus"
+        if not all((feature_package / name).is_file() for name in ("velocity.py", "contextual_velocity.py")):
+            parser.error("В указанном каталоге отсутствуют модули признаков")
+        blacklotus.__path__.insert(0, str(feature_package))
     compare(args.etl_dir, args.output_dir)
