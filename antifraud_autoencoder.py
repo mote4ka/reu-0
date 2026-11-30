@@ -1,4 +1,4 @@
-"""Обучение автоэнкодера и формирование submission.csv.
+"""Обучение автоэнкодера и формирование submission_autoencoder.csv.
 
 Запуск из корня репозитория: python antifraud_autoencoder.py
 Зависимости: numpy, pandas, scikit-learn. Меток мошенничества не требуется.
@@ -134,8 +134,8 @@ def main():
                                'is_fraud': (test_error >= threshold).astype(int)})
     if len(submission) != len(test) or not submission['record_id'].equals(test['record_id']):
         raise ValueError('Ошибка соответствия строк test.csv')
-    submission.to_csv('submission.csv', index=False)
-    print('\nСохранён submission.csv:', len(submission), 'строк')
+    submission.to_csv('submission_autoencoder.csv', index=False)
+    print('\nСохранён submission_autoencoder.csv:', len(submission), 'строк')
 
 
 if __name__ == '__main__':
