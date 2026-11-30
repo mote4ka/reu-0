@@ -1,6 +1,6 @@
 # BlackLotus. Первый прототип с автоэнкодером
 
-Итоговый ансамбль и его ноутбук описаны в [Readme.md](Readme.md).
+Итоговый ансамбль и его ноутбук описаны в [README](../README.md).
 
 Это учебный прототип. Автоэнкодер обучается восстанавливать признаки операций без готовых меток. Большая ошибка восстановления означает, что операция отличается от обучающих данных. Такая ошибка не является вероятностью фрода.
 
@@ -9,11 +9,11 @@
 Нужны Python 3.12, `antifraud_autoencoder.py` и папка `participants` с выданными CSV. Из корня проекта:
 
 ```bash
-python -m pip install -r requirements_autoencoder.txt
-python antifraud_autoencoder.py
+python3 -m pip install -r requirements/autoencoder.txt
+python3 -m blacklotus.antifraud_autoencoder
 ```
 
-Также можно выполнить `BlackLotus.ipynb` через «Выполнить всё» в Colab. В рабочем каталоге Colab должна находиться папка `participants` с файлами `train.csv` и `test.csv`. Данные заранее размещаются в рабочем каталоге, например при открытии проекта в Colab. Ноутбук содержит код целиком, а первая ячейка устанавливает фиксированные зависимости. Результат `submission_autoencoder.csv` записывается в рабочий каталог.
+Для запуска через Colab откройте [ноутбук автоэнкодера](../notebooks/blacklotus_autoencoder.ipynb) в копии проекта с папками `blacklotus/` и `participants/`. Первая ячейка устанавливает зависимости из `requirements/autoencoder.txt`. Результат сохраняется в `outputs/submission_autoencoder.csv`.
 
 ## Что делает модель
 

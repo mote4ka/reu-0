@@ -12,6 +12,8 @@ from operator import itemgetter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .paths import DATA_DIR, OUTPUTS_DIR
+
 
 MSK = timezone(timedelta(hours=3), "MSK")
 REVIEW_LIMIT = 40
@@ -430,6 +432,7 @@ def fit_baseline(data_dir):
 
 def write_submission(result, path):
     """Write a complete CSV before replacing any previous result."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent,
@@ -464,10 +467,9 @@ def print_report(result):
 
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
-    parser.add_argument("--output", type=Path, default=project_dir / "submission_rules.csv")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output", type=Path, default=OUTPUTS_DIR / "submission_rules.csv")
     args = parser.parse_args()
     result = fit_baseline(args.data_dir)
     write_submission(result, args.output)

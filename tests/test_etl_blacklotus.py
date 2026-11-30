@@ -5,7 +5,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from test_checkpoint2_analysis import operation
+from tests.test_checkpoint2_analysis import operation
 
 
 def write_rows(path, rows):
@@ -15,13 +15,13 @@ def write_rows(path, rows):
         writer.writerows(rows)
 
 
-@unittest.skipUnless(find_spec("duckdb"), "Install requirements_etl.txt to test the Parquet snapshot")
+@unittest.skipUnless(find_spec("duckdb"), "Install requirements/etl.txt to test the Parquet snapshot")
 class SnapshotTest(unittest.TestCase):
     def test_round_trip_preserves_duplicates_and_only_available_vendor_inputs(self):
         import duckdb
 
-        from etl_blacklotus import build_snapshot, read_prepared
-        from optimize_blacklotus import WEAK_VENDOR
+        from blacklotus.etl_blacklotus import build_snapshot, read_prepared
+        from blacklotus.optimize_blacklotus import WEAK_VENDOR
 
         original = {**operation("p0-1", "00:00", "01:00", "1 000,12 руб", "dev-a"),
                     "kafka_partition": 0, "kafka_offset": 1, "transaction_id": "op1", "channel": "pos",

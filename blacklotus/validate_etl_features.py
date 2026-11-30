@@ -10,11 +10,12 @@ import numpy as np
 from sklearn.preprocessing import OneHotEncoder
 from threadpoolctl import threadpool_limits
 
-from baseline import canonical_decisions, link_complaint_rows, moscow_day
-from checkpoint2_analysis import simulate_queue
-from compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshold_for_budget
-from etl_blacklotus import read_prepared
-from optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
+from .baseline import canonical_decisions, link_complaint_rows, moscow_day
+from .checkpoint2_analysis import simulate_queue
+from .compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshold_for_budget
+from .etl_blacklotus import read_prepared
+from .optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
+from .paths import OUTPUTS_DIR
 
 
 BASE = "Текущий бустинг"
@@ -81,5 +82,5 @@ def compare(directory):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--etl-dir", type=Path, default=Path(__file__).resolve().parent / "outputs" / "etl")
+    parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
     compare(parser.parse_args().etl_dir)

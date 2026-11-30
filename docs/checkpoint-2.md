@@ -3,8 +3,8 @@
 Основа прогона — `Lepridude` на коммите `4b8c854`. Конкурсный вариант — ансамбль 80% Isolation Forest и 20% автоэнкодер с историей. Скрипт проверяет его метки по конкурсному `submission.csv`. Сверены 20 051 запись и 517 меток `1`.
 
 ```sh
-python3 checkpoint2_analysis.py
-python3 -m unittest test_checkpoint2_analysis
+python3 -m blacklotus.checkpoint2_analysis
+python3 -m unittest tests.test_checkpoint2_analysis
 ```
 
 ## Два новых признака

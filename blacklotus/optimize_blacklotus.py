@@ -13,16 +13,17 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from threadpoolctl import threadpool_limits
 
-from baseline import (
+from .baseline import (
     Replay, canonical_decisions, history_window, link_complaint_rows, link_complaints, load_vendor, moscow_day,
     number, read_rows, text_key,
 )
-from checkpoint2_analysis import ensemble_scores, observe_sender, simulate_queue
-from compare_models import (
+from .checkpoint2_analysis import ensemble_scores, observe_sender, simulate_queue
+from .compare_models import (
     FOLD_DAYS, FOLLOW_UP, autoencoder_anomalies, autoencoder_context, complaints_at_budget,
     rarity, shared_autoencoder_features, threshold_for_budget,
 )
-from isolation_forest import isolation_anomalies, operation_features, write_predictions
+from .isolation_forest import isolation_anomalies, operation_features, write_predictions
+from .paths import DATA_DIR
 
 
 BASELINE = "Ансамбль 80/20"
@@ -273,9 +274,8 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
 
 
 def main():
-    root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=root / "participants")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--candidate", type=Path, help="Сохранить отдельный CSV, если контрольный top-40 улучшился")
     args = parser.parse_args()
     if args.candidate is not None and (args.candidate.exists() or args.candidate.name == "submission.csv"):

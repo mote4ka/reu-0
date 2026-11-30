@@ -6,10 +6,10 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from baseline import Replay, canonical_decisions, utc_iso
-from checkpoint2_analysis import history_features
-from compare_models import collect_model_data
-from optimize_blacklotus import ExtendedHistory, WEAK_HISTORY, WEAK_VENDOR, known_training_feedback, read_features
+from blacklotus.baseline import Replay, canonical_decisions, utc_iso
+from blacklotus.checkpoint2_analysis import history_features
+from blacklotus.compare_models import collect_model_data
+from blacklotus.optimize_blacklotus import ExtendedHistory, WEAK_HISTORY, WEAK_VENDOR, known_training_feedback, read_features
 
 
 def operation(record, event_time, received_time, amount, device):

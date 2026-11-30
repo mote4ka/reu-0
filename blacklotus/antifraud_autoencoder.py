@@ -1,9 +1,8 @@
 """Обучение автоэнкодера и формирование submission_autoencoder.csv.
 
-Запуск из корня репозитория: python antifraud_autoencoder.py
+Запуск из корня репозитория: python -m blacklotus.antifraud_autoencoder
 Зависимости: numpy, pandas, scikit-learn. Меток мошенничества не требуется.
 """
-from pathlib import Path
 import random
 
 import numpy as np
@@ -13,8 +12,9 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import RobustScaler
 
+from .paths import DATA_DIR, OUTPUTS_DIR
+
 SEED = 42
-DATA_DIR = Path('participants')
 FEATURES = [
     'amount_log', 'balance_log', 'balance_share', 'sender_age',
     'receiver_age', 'receiver_inactive', 'hour_sin', 'hour_cos',
@@ -134,8 +134,10 @@ def main():
                                'is_fraud': (test_error >= threshold).astype(int)})
     if len(submission) != len(test) or not submission['record_id'].equals(test['record_id']):
         raise ValueError('Ошибка соответствия строк test.csv')
-    submission.to_csv('submission_autoencoder.csv', index=False)
-    print('\nСохранён submission_autoencoder.csv:', len(submission), 'строк')
+    OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+    output = OUTPUTS_DIR / 'submission_autoencoder.csv'
+    submission.to_csv(output, index=False)
+    print(f'\nСохранён {output}: {len(submission)} строк')
 
 
 if __name__ == '__main__':

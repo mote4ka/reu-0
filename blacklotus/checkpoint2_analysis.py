@@ -12,16 +12,17 @@ from statistics import median
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from baseline import (
+from .baseline import (
     MSK, REVIEW_LIMIT, Replay, canonical_decisions, daily_reviews, link_complaints,
     moscow_day, read_rows, text_key,
 )
-from compare_models import (
+from .compare_models import (
     ENSEMBLE_WEIGHTS, FOLD_DAYS, FOLLOW_UP, FOREST, SHARED_AUTOENCODER,
     autoencoder_anomalies, blend_scores, collect_model_data, complaints_at_budget,
     rarity, threshold_for_budget,
 )
-from isolation_forest import isolation_anomalies
+from .isolation_forest import isolation_anomalies
+from .paths import DATA_DIR, PROJECT_ROOT
 
 
 HISTORY_WINDOW = timedelta(days=30)
@@ -199,10 +200,9 @@ def test_summary(train, train_features, test_records, test_features, expected_pa
 
 
 def main():
-    root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=root / "participants")
-    parser.add_argument("--submission", type=Path, default=root / "submission.csv")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--submission", type=Path, default=PROJECT_ROOT / "submission.csv")
     args = parser.parse_args()
     replay = Replay({})
     train_path = args.data_dir / "train.csv"

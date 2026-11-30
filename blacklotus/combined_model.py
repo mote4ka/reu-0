@@ -6,15 +6,17 @@ from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
+from threadpoolctl import threadpool_limits
 
-from baseline import (
+from .baseline import (
     Replay, canonical_decisions, daily_reviews, moscow_day,
 )
-from compare_models import (
+from .compare_models import (
     ENSEMBLE_WEIGHTS, FOLD_DAYS, FOREST, SHARED_AUTOENCODER, autoencoder_anomalies,
     blend_scores, collect_model_data, rarity, threshold_for_budget,
 )
-from isolation_forest import isolation_anomalies, write_predictions
+from .isolation_forest import isolation_anomalies, write_predictions
+from .paths import DATA_DIR, OUTPUTS_DIR
 
 
 def generate_submission(data_dir, output):
@@ -74,12 +76,12 @@ def generate_submission(data_dir, output):
 
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
-    parser.add_argument("--output", type=Path, default=project_dir / "submission_combined.csv")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output", type=Path, default=OUTPUTS_DIR / "submission_combined.csv")
     args = parser.parse_args()
-    generate_submission(args.data_dir, args.output)
+    with threadpool_limits(limits=1, user_api="blas"):
+        generate_submission(args.data_dir, args.output)
 
 
 if __name__ == "__main__":

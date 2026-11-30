@@ -16,11 +16,12 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import RobustScaler
 
-from baseline import (
+from .baseline import (
     EXPECTED_FRAUD_RATE, MSK, REVIEW_LIMIT, Replay, canonical_decisions, currency_code,
     daily_reviews, link_complaints, load_vendor, number, read_rows,
 )
-from isolation_forest import isolation_anomalies, operation_features
+from .isolation_forest import isolation_anomalies, operation_features
+from .paths import DATA_DIR
 
 
 FOLD_DAYS = 7
@@ -261,9 +262,8 @@ def compare(data_dir, budget):
 
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--budget", type=int, default=REVIEW_LIMIT)
     args = parser.parse_args()
     if not 0 < args.budget <= REVIEW_LIMIT:

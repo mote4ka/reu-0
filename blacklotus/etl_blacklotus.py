@@ -14,20 +14,21 @@ from tempfile import TemporaryDirectory
 import duckdb
 import numpy as np
 
-from baseline import (
+from .baseline import (
     CARD_CHANNELS, CITY_ALIASES, MSK, RUB_RATES, RUBLE_SUFFIX, TYPES, Decision, Features, Operation, Replay,
     ScoredRecord, clean_operation, currency_code, parse_vendor_row, party_id, text_key,
 )
-from isolation_forest import operation_features
-from optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_HISTORY, WEAK_VENDOR, ExtendedHistory, known_ip
+from .isolation_forest import operation_features
+from .optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_HISTORY, WEAK_VENDOR, ExtendedHistory, known_ip
+from .paths import DATA_DIR, OUTPUTS_DIR, PROJECT_ROOT
 
 
-ROOT = Path(__file__).resolve().parent
 SCHEMA_VERSION = 1
 INPUT_FILES = ("train.csv", "test.csv", "vendor_scores.csv", "complaints.csv")
 TRANSFORM_FILES = (
-    "etl_blacklotus.py", "baseline.py", "isolation_forest.py", "optimize_blacklotus.py", "checkpoint2_analysis.py",
-    "requirements.txt", "requirements_etl.txt",
+    "blacklotus/etl_blacklotus.py", "blacklotus/baseline.py", "blacklotus/isolation_forest.py",
+    "blacklotus/optimize_blacklotus.py", "blacklotus/checkpoint2_analysis.py", "blacklotus/paths.py",
+    "requirements.txt", "requirements/etl.txt",
 )
 CITY_CATALOG = frozenset(CITY_ALIASES.values())
 MONEY = "DECIMAL(24,6)"
@@ -319,7 +320,7 @@ def read_manifest(directory):
 
 def build_snapshot(data_dir, output):
     sources = snapshot_files(data_dir, INPUT_FILES)
-    transforms = snapshot_files(ROOT, TRANSFORM_FILES)
+    transforms = snapshot_files(PROJECT_ROOT, TRANSFORM_FILES)
     if output.exists():
         manifest = read_manifest(output)
         if manifest["inputs"] == sources and manifest["transforms"] == transforms:
@@ -333,7 +334,7 @@ def build_snapshot(data_dir, output):
         ready.mkdir()
         quality = extract(data_dir, staging)
         rows = load_and_validate(staging, ready, quality)
-        if snapshot_files(data_dir, INPUT_FILES) != sources or snapshot_files(ROOT, TRANSFORM_FILES) != transforms:
+        if snapshot_files(data_dir, INPUT_FILES) != sources or snapshot_files(PROJECT_ROOT, TRANSFORM_FILES) != transforms:
             raise ValueError("Входные данные или код изменились во время ETL. Повторите запуск")
         manifest = {
             "schema_version": SCHEMA_VERSION, "model_features": list(MODEL_FEATURE_COLUMNS),
@@ -407,8 +408,8 @@ def read_prepared(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=ROOT / "participants")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "etl")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "etl")
     args = parser.parse_args()
     manifest = build_snapshot(args.data_dir, args.output_dir)
     print(f"Снимок {args.output_dir.resolve()}")
