@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -37,7 +37,28 @@ INBOUND = "Новые отправители получателю за 15 мин
 RELATIONSHIPS = "Категория, тип и признаки связи"
 
 
-def compare(directory, *, include_velocity=False, include_contextual=False, include_relationships=False):
+def validation_start(train_end, end_date, weeks):
+    """Keep the entire follow-up horizon within the observed data."""
+    mature_end = moscow_day(train_end - FOLLOW_UP)
+    if weeks < 1:
+        raise ValueError("Число недель должно быть положительным")
+    if end_date is None:
+        end_date = mature_end
+    elif end_date > mature_end:
+        raise ValueError(f"До {end_date} не хватает полного окна жалоб. Последняя допустимая граница {mature_end}")
+    return end_date - timedelta(days=weeks * FOLD_DAYS)
+
+
+def usable_columns(train):
+    """The histogram binning step needs at least one observation per column."""
+    available = np.isfinite(train).any(axis=0)
+    if not available.any():
+        raise ValueError("В обучающей части нет ни одного доступного признака")
+    return available
+
+
+def compare(directory, *, include_velocity=False, include_contextual=False, include_relationships=False,
+            end_date=None, weeks=3):
     records, matrices, complaints = read_prepared(directory)
     train = canonical_decisions(records["train"])
     base = matrices["train"][WEAK_VENDOR]
@@ -72,7 +93,7 @@ def compare(directory, *, include_velocity=False, include_contextual=False, incl
     train_end = records["train"][-1].received_at
     links, _ = link_complaint_rows(complaints, train, train_end, follow_up=FOLLOW_UP)
     claimed = np.asarray([d.operation.record_id in links for d in train])
-    first_day = moscow_day(train_end - FOLLOW_UP) - timedelta(days=3 * FOLD_DAYS)
+    first_day = validation_start(train_end, end_date, weeks)
     variants = VARIANTS | dict.fromkeys(numeric_variants, ())
     if include_relationships:
         variants[RELATIONSHIPS] = variants[CATEGORY]
@@ -85,7 +106,7 @@ def compare(directory, *, include_velocity=False, include_contextual=False, incl
 
     print("Период\tВариант\tЖалоб в top-40\tЖалоб в очереди\tПроверок\tЖалоб в периоде")
     with threadpool_limits(limits=1):
-        for week in range(3):
+        for week in range(weeks):
             start = first_day + timedelta(days=week * FOLD_DAYS)
             boundaries = (start - timedelta(days=FOLD_DAYS), start, start + timedelta(days=FOLD_DAYS))
             fit_end, calibration_end, validation_end = np.searchsorted(days, [day.toordinal() for day in boundaries])
@@ -106,7 +127,12 @@ def compare(directory, *, include_velocity=False, include_contextual=False, incl
                     encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
                     encoder.fit(selected[:mature])
                     matrix = np.column_stack((matrix, encoder.transform(selected)))
-                reference, scores = weak_scores(matrix[:mature], labels, matrix[calibration], matrix[evaluation])
+                observed = usable_columns(matrix[:mature])
+                if not observed.all():
+                    print(f"# {start} · {name} · пустых при обучении признаков исключено: {(~observed).sum()}")
+                reference, scores = weak_scores(
+                    matrix[:mature, observed], labels, matrix[calibration, observed], matrix[evaluation, observed]
+                )
                 threshold = threshold_for_budget(reference, len(set(days[calibration])), limit=LIMIT)
                 daily = simulate_queue(train[evaluation], scores, threshold, LIMIT, links)
                 queue = sum(daily.values(), Counter())
@@ -130,6 +156,11 @@ if __name__ == "__main__":
     parser.add_argument("--velocity", action="store_true", help="сравнить признак всплеска активности")
     parser.add_argument("--contextual", action="store_true", help="сравнить пуассоновский и контекстный признаки")
     parser.add_argument("--relationships", action="store_true", help="проверить признаки связи отправителя и получателя")
+    parser.add_argument("--end-date", type=date.fromisoformat, help="конец проверки по Москве, не включая эту дату")
+    parser.add_argument("--weeks", type=int, default=3, help="число недель до конца проверки")
     args = parser.parse_args()
-    compare(args.etl_dir, include_velocity=args.velocity or args.contextual, include_contextual=args.contextual,
-            include_relationships=args.relationships)
+    try:
+        compare(args.etl_dir, include_velocity=args.velocity or args.contextual, include_contextual=args.contextual,
+                include_relationships=args.relationships, end_date=args.end_date, weeks=args.weeks)
+    except ValueError as exc:
+        parser.error(str(exc))
