@@ -1,7 +1,6 @@
 """Train the BlackLotus ensemble and generate predictions for the supplied test CSV."""
 
 import argparse
-import math
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -9,20 +8,13 @@ from pathlib import Path
 import numpy as np
 
 from baseline import (
-    EXPECTED_FRAUD_RATE, REVIEW_LIMIT, Replay, canonical_decisions, daily_reviews, moscow_day,
+    Replay, canonical_decisions, daily_reviews, moscow_day,
 )
 from compare_models import (
     ENSEMBLE_WEIGHTS, FOLD_DAYS, FOREST, SHARED_AUTOENCODER, autoencoder_anomalies,
-    blend_scores, collect_model_data, rarity,
+    blend_scores, collect_model_data, rarity, threshold_for_budget,
 )
 from isolation_forest import isolation_anomalies, write_predictions
-
-
-def threshold_for_budget(scores, days):
-    target = min(math.floor(EXPECTED_FRAUD_RATE * len(scores)), REVIEW_LIMIT * days)
-    boundary = np.sort(scores)[-target - 1]
-    # Exclude ties at the cutoff so the calibration count stays within the target.
-    return np.nextafter(boundary, np.inf)
 
 
 def generate_submission(data_dir, output):
@@ -69,6 +61,13 @@ def generate_submission(data_dir, output):
     print("Дата МСК", "Кандидатов", "В очередь", "Сверх лимита", sep="\t")
     for day, counts in daily.items():
         print(day, counts["candidates"], counts["admitted"], counts["overflow"], sep="\t")
+    admitted = sum(counts["admitted"] for counts in daily.values())
+    overflow = sum(counts["overflow"] for counts in daily.values())
+    print(f"В очередь {admitted:,} · сверх суточных лимитов {overflow:,}")
+    print("Сценарный эффект при полном предотвращении ущерба")
+    for fraud_share in (0.10, 0.20, 0.30):
+        effect = admitted * (fraud_share * 40_000 - (1 - fraud_share) * 10_000)
+        print(f"  {fraud_share:.0%} фрода среди проверенных · {effect:+,.0f} ₽")
     print(f"Кандидатов в тесте {len(positives):,} из {len(targets):,} уникальных операций")
     positive_rows = sum(r.decision.operation.record_id in positives for r in test_records)
     print(f"{output.name} · строк {len(test_records):,} · единиц {positive_rows:,}")

@@ -338,7 +338,7 @@ def choose_threshold(calibration):
     return best
 
 
-def daily_reviews(decisions, threshold):
+def daily_reviews(decisions, threshold, *, limit=REVIEW_LIMIT, complained_ids=frozenset()):
     """Simulate accepting flagged operations in Kafka arrival order until the cap."""
     days = defaultdict(Counter)
     for decision in decisions:
@@ -346,8 +346,10 @@ def daily_reviews(decisions, threshold):
         day["operations"] += 1
         if decision.score >= threshold:
             day["candidates"] += 1
-            if day["admitted"] < REVIEW_LIMIT:
+            if day["admitted"] < limit:
                 day["admitted"] += 1
+                if decision.operation.record_id in complained_ids:
+                    day["admitted_with_complaint"] += 1
             else:
                 day["overflow"] += 1
     return dict(days)
@@ -427,7 +429,7 @@ def main():
     project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
-    parser.add_argument("--output", type=Path, default=project_dir / "submission.csv")
+    parser.add_argument("--output", type=Path, default=project_dir / "submission_rules.csv")
     args = parser.parse_args()
     result = fit_baseline(args.data_dir)
     write_submission(result, args.output)
