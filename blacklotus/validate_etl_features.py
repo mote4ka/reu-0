@@ -16,6 +16,7 @@ from .compare_models import FOLD_DAYS, FOLLOW_UP, complaints_at_budget, threshol
 from .etl_blacklotus import read_prepared
 from .optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
 from .paths import OUTPUTS_DIR
+from .velocity import SenderVelocity
 
 
 BASE = "Текущий бустинг"
@@ -26,12 +27,21 @@ VARIANTS = {
     "Валюта и статусы разбора": (3, 4, 5),
 }
 LIMIT = 40
+VELOCITY = "Всплеск активности отправителя"
 
 
-def compare(directory):
+def compare(directory, *, include_velocity=False):
     records, matrices, complaints = read_prepared(directory)
     train = canonical_decisions(records["train"])
     base = matrices["train"][WEAK_VENDOR]
+    velocity_matrix = None
+    if include_velocity:
+        history = SenderVelocity()
+        signal = np.asarray([
+            history.observe(decision.operation.sender, decision.operation.event_at)
+            for decision in train
+        ])
+        velocity_matrix = np.column_stack((base, signal))
     with duckdb.connect() as con:
         rows = con.execute("""
             SELECT record_id, coalesce(merchant_category, ''), coalesce(transaction_type, ''),
@@ -46,7 +56,8 @@ def compare(directory):
     links, _ = link_complaint_rows(complaints, train, train_end, follow_up=FOLLOW_UP)
     claimed = np.asarray([d.operation.record_id in links for d in train])
     first_day = moscow_day(train_end - FOLLOW_UP) - timedelta(days=3 * FOLD_DAYS)
-    total = {variant: Counter() for variant in VARIANTS}
+    variants = VARIANTS | ({VELOCITY: ()} if include_velocity else {})
+    total = {variant: Counter() for variant in variants}
 
     print("Период\tВариант\tЖалоб в top-40\tЖалоб в очереди\tПроверок\tЖалоб в периоде")
     with threadpool_limits(limits=1):
@@ -60,8 +71,12 @@ def compare(directory):
             evaluation = slice(calibration_end, validation_end)
             mature, labels = known_training_feedback(train, complaints, fit_end)
 
-            for name, columns in VARIANTS.items():
-                matrix = base
+            if include_velocity:
+                coverage = np.isfinite(signal[evaluation]).mean()
+                print(f"# {start}: покрытие признака всплеска {coverage:.1%}")
+
+            for name, columns in variants.items():
+                matrix = velocity_matrix if name == VELOCITY else base
                 if columns:
                     selected = categories[:, columns]
                     encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
@@ -83,4 +98,6 @@ def compare(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
-    compare(parser.parse_args().etl_dir)
+    parser.add_argument("--velocity", action="store_true", help="сравнить признак всплеска активности")
+    args = parser.parse_args()
+    compare(args.etl_dir, include_velocity=args.velocity)
