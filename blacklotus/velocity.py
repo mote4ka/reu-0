@@ -20,8 +20,13 @@ class SenderVelocity:
         self._events = defaultdict(list)
 
     def observe(self, sender, event_at):
+        personal, _ = self.observe_scores(sender, event_at)
+        return personal
+
+    def observe_scores(self, sender, event_at):
+        """Return (established, sparse) deviances, then append this canonical event once."""
         if not sender:
-            return math.nan
+            return math.nan, math.nan
 
         history = self._events[sender]
         boundary = event_at - RECENT_WINDOW
@@ -30,17 +35,16 @@ class SenderVelocity:
         recent_start = bisect_left(history, boundary, lo=old_start)
         end = bisect_left(history, event_at, lo=recent_start)
         older_count = recent_start - old_start
-        score = math.nan
-        if older_count >= MIN_OLDER_EVENTS:
-            exposure = boundary - max(start, history[0])
-            expected = (older_count + PRIOR_EVENTS) * (RECENT_WINDOW / (exposure + PRIOR_EXPOSURE))
-            count = end - recent_start
-            # Signed Poisson deviance measures deviation from the expected count.
-            if count == 0:
-                score = -math.sqrt(2 * expected)
-            else:
-                deviance = 2 * (count * math.log(count / expected) - count + expected)
-                score = math.copysign(math.sqrt(max(deviance, 0.0)), count - expected)
+        # Exposure starts at the first event already known to precede the recent window.
+        # A first payment (or only very recent history) starts with one prior event/day.
+        exposure = boundary - max(start, history[0]) if recent_start else timedelta(0)
+        expected = (older_count + PRIOR_EVENTS) * (RECENT_WINDOW / (exposure + PRIOR_EXPOSURE))
+        count = end - recent_start
+        if count == 0:
+            score = -math.sqrt(2 * expected)
+        else:
+            deviance = 2 * (count * math.log(count / expected) - count + expected)
+            score = math.copysign(math.sqrt(max(deviance, 0.0)), count - expected)
 
         insort_right(history, event_at)
-        return score
+        return (score, math.nan) if older_count >= MIN_OLDER_EVENTS else (math.nan, score)

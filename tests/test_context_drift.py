@@ -37,6 +37,7 @@ class ContextDriftTests(unittest.TestCase):
                      if any(isinstance(t, Name) and t.id == "packed_sources" for t in node.targets))
         self.assertIsInstance(value, Constant)
         sources = json.loads(gzip.decompress(base64.b64decode(value.value)))
-        self.assertEqual(set(sources), {"payment_context.py", "relationship_features.py", "multilayer.py"})
+        self.assertEqual(set(sources), {"payment_context.py", "relationship_features.py", "multilayer.py",
+                                        "velocity.py", "compare_models.py"})
         for name, source in sources.items():
             self.assertEqual(source, (PROJECT_ROOT / "blacklotus" / name).read_text())

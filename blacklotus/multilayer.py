@@ -13,7 +13,7 @@ from sklearn.metrics import average_precision_score
 from sklearn.preprocessing import OneHotEncoder
 from threadpoolctl import threadpool_limits
 
-from .baseline import Replay, canonical_decisions, load_vendor, moscow_day, read_rows
+from .baseline import EXPECTED_FRAUD_RATE, Replay, canonical_decisions, load_vendor, moscow_day, read_rows
 from .behavior_features import BehaviorHistory
 from .compare_models import FOLLOW_UP, rarity, threshold_for_budget
 from .isolation_forest import write_predictions
@@ -32,12 +32,15 @@ MODELS = {
     "cat_base": ("base", "cat"),
     "hist_graph": ("graph", "hist"),
     "hist_context": ("context", "hist"),
+    "hist_context_cold": ("context_cold", "hist"),
     "hist_all": ("all", "hist"),
     "cat_all": ("all", "cat"),
     "cat_no_comment": ("no_comment", "cat"),
 }
 BLEND = "blend_checkpoint_cat"
-VARIANTS = (*MODELS, BLEND)
+# The original eight-way benchmark is retained for comparison with the published report.
+VARIANTS = (*(name for name in MODELS if name != "hist_context_cold"), BLEND)
+COLD_TARGET_RATE = .02
 
 
 @dataclass
@@ -48,6 +51,7 @@ class Data:
     context: np.ndarray
     context_categories: np.ndarray
     graph: np.ndarray
+    sparse_velocity: np.ndarray
     train_count: int
     test_records: list
     train_end: datetime
@@ -58,13 +62,17 @@ def load_data(data_dir, include_test=False):
     history, velocity, behavior = ExtendedHistory(), SenderVelocity(), BehaviorHistory()
     context, graph = PaymentContext(), RelationshipHistory()
     decisions, numeric, categories = [], [], []
-    context_values, extra_categories, graph_values = [], [], []
+    context_values, extra_categories, graph_values, sparse_velocity = [], [], [], []
     test_records = []
     for split in (("train", "test") if include_test else ("train",)):
         file = data_dir / f"{split}.csv"
         records, matrices = read_features(file, replay_state, history)
         originals = canonical_decisions(records)
-        numeric.append(input_matrix(originals, matrices[WEAK_VENDOR], velocity, behavior))
+        speeds = np.asarray([velocity.observe_scores(d.operation.sender, d.operation.event_at)
+                             for d in originals], dtype=float).reshape(-1, 2)
+        bank = np.column_stack((matrices[WEAK_VENDOR], speeds[:, 0]))
+        numeric.append(input_matrix(originals, bank, None, behavior))
+        sparse_velocity.append(speeds[:, 1])
         categories.append(raw_categories(records))
         decisions.extend(originals)
         for raw, record in zip(read_rows(file), records, strict=True):
@@ -81,7 +89,8 @@ def load_data(data_dir, include_test=False):
         else:
             test_records = records
     return Data(decisions, np.vstack(numeric), np.vstack(categories), np.asarray(context_values),
-                np.asarray(extra_categories), np.asarray(graph_values), train_count, test_records, train_end)
+                np.asarray(extra_categories), np.asarray(graph_values), np.concatenate(sparse_velocity),
+                train_count, test_records, train_end)
 
 
 def encoded(values, mature, end, **options):
@@ -100,16 +109,18 @@ def fold_scores(data, complaints, fit, cut, evaluation, variants, *, mask_vendor
     blocks = {"base": base}
     if "graph" in families:
         blocks["graph"] = np.column_stack((base, data.graph[:end]))
-    if families.intersection(("all", "context", "no_comment")):
+    if families.intersection(("all", "context", "context_cold", "no_comment")):
         extra = data.context_categories
         # Bound vocabulary separately for each field. No IDs or future vocabulary enter the model.
         meta = encoded(extra[:, :-1], mature, end, min_frequency=5, max_categories=64)
         context = np.column_stack((base, data.context[:end], meta))
         if "no_comment" in families:
             blocks["no_comment"] = np.column_stack((context, data.graph[:end]))
-        if families.intersection(("all", "context")):
+        if families.intersection(("all", "context", "context_cold")):
             comment = encoded(extra[:, -1:], mature, end, min_frequency=5, max_categories=64)
             blocks["context"] = np.column_stack((context, comment))
+            if "context_cold" in families:
+                blocks["context_cold"] = np.column_stack((blocks["context"], data.sparse_velocity[:end]))
             if "all" in families:
                 blocks["all"] = np.column_stack((blocks["context"], data.graph[:end]))
     results = {}
@@ -243,16 +254,21 @@ def submission_split(data):
     return fit, cut, evaluation, original_ids, len(set(train_days[fit:]))
 
 
-def export(data_dir, output, model):
+def export(data_dir, output, model, target_rate=None):
+    if target_rate is None:
+        target_rate = COLD_TARGET_RATE if model == "hist_context_cold" else EXPECTED_FRAUD_RATE
+    if not 0 < target_rate < 1:
+        raise ValueError("Доля кандидатов должна быть строго между 0 и 1")
     protect_output(output, [data_dir.parent / "submission.csv", *(data_dir / name for name in INPUTS)])
     data = load_data(data_dir, include_test=True)
     fit, cut, evaluation, original_ids, cal_days = submission_split(data)
     complaints = list(read_rows(data_dir / "complaints.csv"))
     ref, scores = fold_scores(data, complaints, fit, cut, evaluation, [model])[model]
-    threshold = threshold_for_budget(ref, cal_days)
+    threshold = threshold_for_budget(ref, cal_days, target_rate=target_rate)
     positive = {key for key, s in zip(original_ids, scores, strict=True) if s >= threshold}
     write_predictions(output, data.test_records, positive)
-    print(model, "threshold", threshold, "rows", len(data.test_records), "unique flagged", len(positive), output)
+    print(model, "target rate", target_rate, "threshold", threshold, "rows", len(data.test_records),
+          "unique flagged", len(positive), output)
 
 
 def main():
@@ -261,7 +277,8 @@ def main():
     bench = subs.add_parser("benchmark")
     bench.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "multilayer")
     pred = subs.add_parser("export")
-    pred.add_argument("--model", choices=VARIANTS, default="hist_context")
+    pred.add_argument("--model", choices=(*MODELS, BLEND), default="hist_context")
+    pred.add_argument("--target-rate", type=float, help="Доля кандидатов на калибровке, например 0.02")
     pred.add_argument("--output", type=Path)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args()
@@ -269,7 +286,7 @@ def main():
         if args.command == "benchmark":
             benchmark(args.data_dir, args.output_dir)
         else:
-            export(args.data_dir, args.output or OUTPUTS_DIR / args.model / "submission.csv", args.model)
+            export(args.data_dir, args.output or OUTPUTS_DIR / args.model / "submission.csv", args.model, args.target_rate)
 
 
 if __name__ == "__main__":
