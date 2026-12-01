@@ -1,0 +1,5 @@
+model,start_msk,stop_exclusive_msk,strict_quantile,normal_threshold,strict_threshold,unique_with_complaint,fifo_reviewed,fifo_with_complaint,priority_reviewed,priority_with_complaint,reviewed_by_both,fifo_only,priority_only,complaints_lost,complaints_gained
+base,2026-10-10,2026-10-17,0.25,0.22167373626355852,0.41736372558494667,76,245,43,245,46,234,11,11,2,5
+poisson,2026-10-10,2026-10-17,0.25,0.23046861283611456,0.38512391530630413,76,245,44,245,47,235,10,10,2,5
+context,2026-10-10,2026-10-17,0.25,0.21749578475545164,0.3855940905536084,76,245,44,245,46,237,8,8,1,3
+category_type,2026-10-10,2026-10-17,0.25,0.2092129118987993,0.3386998747909347,76,240,44,240,45,236,4,4,0,1

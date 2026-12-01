@@ -1,0 +1,2 @@
+# Keep the CSV bytes from the simulator so the recorded SHA-256 digests verify.
+*.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol

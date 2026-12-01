@@ -5,6 +5,7 @@ import math
 import re
 import warnings
 from collections import Counter
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -15,11 +16,12 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import RobustScaler
 
-from baseline import (
-    MSK, REVIEW_LIMIT, Replay, canonical_decisions, currency_code, link_complaints,
-    load_vendor, number, read_rows,
+from .baseline import (
+    EXPECTED_FRAUD_RATE, MSK, REVIEW_LIMIT, Replay, canonical_decisions, currency_code,
+    daily_reviews, link_complaints, load_vendor, number, read_rows,
 )
-from isolation_forest import isolation_anomalies, operation_features
+from .isolation_forest import isolation_anomalies, operation_features
+from .paths import DATA_DIR
 
 
 FOLD_DAYS = 7
@@ -31,12 +33,13 @@ FOREST = "Isolation Forest"
 AUTOENCODER = "Автоэнкодер Lepridude"
 SHARED_AUTOENCODER = "Автоэнкодер с общей очисткой и историей"
 ORIGINAL_MODELS = (RULES, FOREST, AUTOENCODER)
+SUBMISSION_ENSEMBLE = "IF 80% + AE с историей 20%"
 ENSEMBLE_WEIGHTS = {FOREST: 0.8, SHARED_AUTOENCODER: 0.2}
 
 BLENDS = {
     "IF 80% + AE Lepridude 20%": {FOREST: 0.8, AUTOENCODER: 0.2},
     "IF 50% + AE Lepridude 50%": {FOREST: 0.5, AUTOENCODER: 0.5},
-    "IF 80% + AE с историей 20%": ENSEMBLE_WEIGHTS,
+    SUBMISSION_ENSEMBLE: ENSEMBLE_WEIGHTS,
     "IF 50% + AE с историей 50%": {FOREST: 0.5, SHARED_AUTOENCODER: 0.5},
     "IF 80% + правила 20%": {FOREST: 0.8, RULES: 0.2},
     "IF 75% + AE с историей 15% + правила 10%": {FOREST: 0.75, SHARED_AUTOENCODER: 0.15, RULES: 0.1},
@@ -146,7 +149,14 @@ def blend_scores(scores, weights):
     return sum(weight * scores[name] for name, weight in weights.items())
 
 
-def rank_scores(matrices, fit, calibrate, validate):
+def threshold_for_budget(scores, days, limit=REVIEW_LIMIT):
+    target = min(math.floor(EXPECTED_FRAUD_RATE * len(scores)), limit * days)
+    boundary = np.sort(scores)[-target - 1]
+    # Exclude ties at the cutoff so the calibration count stays within the target.
+    return np.nextafter(boundary, np.inf)
+
+
+def score_distributions(matrices, fit, calibrate, validate):
     rule_scores = matrices[RULES]
     distributions = {RULES: (rule_scores[calibrate], rule_scores[validate])}
     for name, fit_model in ((FOREST, isolation_anomalies),
@@ -154,11 +164,17 @@ def rank_scores(matrices, fit, calibrate, validate):
                             (SHARED_AUTOENCODER, autoencoder_anomalies)):
         matrix = matrices[name]
         distributions[name] = fit_model(matrix[fit], matrix[calibrate], matrix[validate])
-    scores = {name: values for name, (_, values) in distributions.items()}
-    comparable = {name: rarity(calibration, values) for name, (calibration, values) in distributions.items()}
+    calibration_rarity = {
+        name: rarity(calibration, calibration) for name, (calibration, _) in distributions.items()
+    }
+    validation_rarity = {
+        name: rarity(calibration, values) for name, (calibration, values) in distributions.items()
+    }
     for blend, weights in BLENDS.items():
-        scores[blend] = blend_scores(comparable, weights)
-    return scores
+        distributions[blend] = (
+            blend_scores(calibration_rarity, weights), blend_scores(validation_rarity, weights)
+        )
+    return distributions
 
 
 def complaints_at_budget(scores, days, complaints, budget):
@@ -185,6 +201,9 @@ def compare(data_dir, budget):
     hits = {name: [] for name in tuple(matrices) + tuple(BLENDS)}
     reviewed_per_fold = []
     complaints_per_fold = []
+    queue_models = (FOREST, SHARED_AUTOENCODER, SUBMISSION_ENSEMBLE)
+    queue_summary = {name: Counter() for name in queue_models}
+    queue_rows = []
 
     print(f"Бюджет сравнения: {budget} уникальных операций на каждые московские сутки", flush=True)
     for i in range(3):
@@ -197,12 +216,26 @@ def compare(data_dir, budget):
         validation = slice(cal_end, val_end)
         print(f"Период {start} — {stop - timedelta(days=1)} · обучение: {fit_end:,} · "
               f"калибровка: {cal_end - fit_end:,} · проверка: {val_end - cal_end:,}", flush=True)
-        scores = rank_scores(matrices, slice(0, fit_end), slice(fit_end, cal_end), validation)
-        for model, values in scores.items():
+        calibration = slice(fit_end, cal_end)
+        distributions = score_distributions(matrices, slice(0, fit_end), calibration, validation)
+        for model, (_, values) in distributions.items():
             count, reviewed = complaints_at_budget(values, days[validation], complaints[validation], budget)
             hits[model].append(count)
         reviewed_per_fold.append(reviewed)
         complaints_per_fold.append(int(np.count_nonzero(complaints[validation])))
+
+        calibration_days = len(set(days[calibration]))
+        for model in queue_models:
+            calibration_scores, validation_scores = distributions[model]
+            cutoff = threshold_for_budget(calibration_scores, calibration_days, limit=budget)
+            candidates = [
+                replace(decision, score=int(value >= cutoff))
+                for decision, value in zip(decisions[validation], validation_scores, strict=True)
+            ]
+            queue = daily_reviews(candidates, threshold=1, limit=budget, complained_ids=complained)
+            totals = sum(queue.values(), Counter())
+            queue_summary[model].update(totals)
+            queue_rows.append((start, model, cutoff, totals, complaints_per_fold[-1]))
 
     best_original = max(ORIGINAL_MODELS, key=lambda name: sum(hits[name][:2]))
     with_autoencoder = (SHARED_AUTOENCODER,) + tuple(
@@ -217,11 +250,20 @@ def compare(data_dir, budget):
     print(f"Исходная модель — {best_original}: {hits[best_original][-1]} из {complaints_per_fold[-1]}")
     print(f"Объединение веток — {best_combined}: {hits[best_combined][-1]} из {complaints_per_fold[-1]}")
 
+    print("\nОчередь в порядке поступления. Порог рассчитан на предыдущей неделе.")
+    print("Начало\tМодель\tПорог\tКандидаты\tНа проверку\tСверх лимита\tЖалобы среди принятых")
+    for start, model, cutoff, totals, complaint_count in queue_rows:
+        print(start, model, f"{cutoff:.6f}", totals["candidates"], totals["admitted"],
+              totals["overflow"], f'{totals["admitted_with_complaint"]} из {complaint_count}', sep="\t")
+    print("\nИтоги потоковой проверки")
+    for model, totals in queue_summary.items():
+        print(f'{model} — {totals["admitted_with_complaint"]} из {sum(complaints_per_fold)} '
+              f'операций с жалобами, {totals["admitted"]} проверок, {totals["overflow"]} сверх лимита')
+
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--budget", type=int, default=REVIEW_LIMIT)
     args = parser.parse_args()
     if not 0 < args.budget <= REVIEW_LIMIT:

@@ -12,7 +12,7 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.impute import SimpleImputer
 
-from baseline import (
+from .baseline import (
     WINDOW_60M,
     Replay,
     canonical_decisions,
@@ -25,6 +25,7 @@ from baseline import (
     number,
     read_rows,
 )
+from .paths import DATA_DIR, OUTPUTS_DIR
 
 
 WINDOW_5M = timedelta(minutes=5)
@@ -104,6 +105,7 @@ def report_flags(label, decisions, flags, complaints=None):
 
 
 def write_predictions(path, records, positive_ids):
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = None
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent,
@@ -120,10 +122,9 @@ def write_predictions(path, records, positive_ids):
 
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
-    parser.add_argument("--output", type=Path, default=project_dir / "submission_iforest.csv")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output", type=Path, default=OUTPUTS_DIR / "submission_iforest.csv")
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
     args = parser.parse_args()
     if not 0 <= args.threshold <= 100:

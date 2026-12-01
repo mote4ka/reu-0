@@ -12,6 +12,8 @@ from operator import itemgetter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .paths import DATA_DIR, OUTPUTS_DIR
+
 
 MSK = timezone(timedelta(hours=3), "MSK")
 REVIEW_LIMIT = 40
@@ -130,15 +132,18 @@ class Operation:
     amount_rub: float | None
     balance_share: float | None
     identity_fields: tuple
+    event_time_status: str = "parsed"
 
 
 def clean_operation(row, audit):
     received_at = utc_iso(row["ingestion_time"])
     event_at = parse_event_time(row["timestamp"], received_at)
     timestamp_ahead = event_at is not None and event_at > received_at
+    status = "parsed"
     audit["timestamp_unparsed"] += event_at is None
     audit["timestamp_after_arrival"] += timestamp_ahead
     if event_at is None or timestamp_ahead:
+        status = "future" if timestamp_ahead else "unparsed"
         event_at = received_at
     audit["arrival_lag_over_5m"] += received_at - event_at > timedelta(minutes=5)
 
@@ -169,16 +174,32 @@ def clean_operation(row, audit):
         text_key(row["merchant_category"]),
     )
     return Operation(row["record_id"], tx_id, received_at, event_at, sender, receiver,
-                     city, channel, amount_rub, balance_share, identity_fields)
+                     city, channel, amount_rub, balance_share, identity_fields, status)
+
+
+def parse_vendor_row(row):
+    tx_id = text_key(row["transaction_id"])
+    score = number(row["vendor_score"])
+    try:
+        scored_at = utc_iso(row["scored_at"])
+    except ValueError:
+        scored_at = None
+    status = "ok"
+    if not tx_id:
+        status = "missing_key"
+    elif score is None or not 0 <= score <= 1:
+        status = "invalid_score"
+    elif scored_at is None:
+        status = "invalid_time"
+    return tx_id, score, scored_at, row["model_version"], status
 
 
 def load_vendor(path):
     by_transaction = defaultdict(list)
     for row in read_rows(path):
-        tx_id = text_key(row["transaction_id"])
-        score = number(row["vendor_score"])
-        if tx_id and score is not None and 0 <= score <= 1:
-            by_transaction[tx_id].append((utc_iso(row["scored_at"]), score, row["model_version"]))
+        tx_id, score, scored_at, version, status = parse_vendor_row(row)
+        if status == "ok":
+            by_transaction[tx_id].append((scored_at, score, version))
     for entries in by_transaction.values():
         entries.sort()
     return by_transaction
@@ -191,6 +212,8 @@ class Features:
     balance_share: float | None
     city_switch_15m: bool
     vendor_score: float | None
+    vendor_scored_at: datetime | None = None
+    vendor_version: str | None = None
 
 
 def score_rules(features, amount_rub):
@@ -236,7 +259,9 @@ class Replay:
         self.last_arrival = None
 
     def process(self, row, audit):
-        op = clean_operation(row, audit)
+        return self.process_operation(clean_operation(row, audit), audit)
+
+    def process_operation(self, op, audit):
         if not op.record_id or op.record_id in self.record_ids:
             raise ValueError(f"Missing or repeated record_id: {op.record_id!r}")
         if self.last_arrival is not None and op.received_at < self.last_arrival:
@@ -252,16 +277,16 @@ class Replay:
         if identities:
             audit["transaction_id_collisions"] += 1
 
-        vendor_score = None
+        vendor_score = vendor_scored_at = vendor_version = None
         if op.channel in CARD_CHANNELS:
             audit["canonical_card_operations"] += 1
             if not identities:
                 entries = self.vendor.get(op.transaction_id, ())
                 index = bisect_right(entries, op.received_at, key=itemgetter(0))
                 if index:
-                    _, vendor_score, version = entries[index - 1]
+                    vendor_scored_at, vendor_score, vendor_version = entries[index - 1]
                     audit["vendor_on_time"] += 1
-                    audit[f"vendor_on_time_{version}"] += 1
+                    audit[f"vendor_on_time_{vendor_version}"] += 1
                 elif entries:
                     audit["vendor_later_only"] += 1
 
@@ -270,6 +295,7 @@ class Replay:
         features = Features(
             len(prior_sends), len({sender for _, sender in prior_receipts}), op.balance_share,
             bool(op.city and any(city and city != op.city for _, city in prior_sends)), vendor_score,
+            vendor_scored_at, vendor_version,
         )
         decision = Decision(op, features, score_rules(features, op.amount_rub))
         if op.transaction_id:
@@ -285,7 +311,11 @@ def canonical_decisions(records):
     return [record.decision for record in records if record.record_id == record.decision.operation.record_id]
 
 
-def link_complaints(path, train, train_end, *, follow_up=None):
+def link_complaints(path, train, train_end, *, follow_up=None, kinds=None):
+    return link_complaint_rows(read_rows(path), train, train_end, follow_up=follow_up, kinds=kinds)
+
+
+def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
     by_transaction = defaultdict(list)
     for decision in train:
         op = decision.operation
@@ -294,10 +324,16 @@ def link_complaints(path, train, train_end, *, follow_up=None):
 
     matches = set()
     audit = Counter()
-    for row in read_rows(path):
+    for row in rows:
+        if kinds is not None and row["complaint_type"] not in kinds:
+            continue
         tx_id = text_key(row["transaction_id"])
         client = party_id(row["client_id"])
-        created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
+        try:
+            created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
+        except ValueError:
+            audit["invalid_created_at"] += 1
+            continue
         if created_at > train_end:
             audit["after_train_cutoff"] += 1
             continue
@@ -307,7 +343,11 @@ def link_complaints(path, train, train_end, *, follow_up=None):
         candidates = [op for op in by_transaction[tx_id]
                       if op.event_at <= created_at and (not client or not op.sender or client == op.sender)]
         if len(candidates) > 1:
-            reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
+            try:
+                reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
+            except ValueError:
+                audit["invalid_operation_date"] += 1
+                continue
             candidates = [op for op in candidates if moscow_day(op.event_at) == reported_day]
         if len(candidates) == 1:
             operation = candidates[0]
@@ -338,7 +378,7 @@ def choose_threshold(calibration):
     return best
 
 
-def daily_reviews(decisions, threshold):
+def daily_reviews(decisions, threshold, *, limit=REVIEW_LIMIT, complained_ids=frozenset()):
     """Simulate accepting flagged operations in Kafka arrival order until the cap."""
     days = defaultdict(Counter)
     for decision in decisions:
@@ -346,8 +386,10 @@ def daily_reviews(decisions, threshold):
         day["operations"] += 1
         if decision.score >= threshold:
             day["candidates"] += 1
-            if day["admitted"] < REVIEW_LIMIT:
+            if day["admitted"] < limit:
                 day["admitted"] += 1
+                if decision.operation.record_id in complained_ids:
+                    day["admitted_with_complaint"] += 1
             else:
                 day["overflow"] += 1
     return dict(days)
@@ -390,6 +432,7 @@ def fit_baseline(data_dir):
 
 def write_submission(result, path):
     """Write a complete CSV before replacing any previous result."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent,
@@ -424,10 +467,9 @@ def print_report(result):
 
 
 def main():
-    project_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=project_dir / "participants")
-    parser.add_argument("--output", type=Path, default=project_dir / "submission.csv")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output", type=Path, default=OUTPUTS_DIR / "submission_rules.csv")
     args = parser.parse_args()
     result = fit_baseline(args.data_dir)
     write_submission(result, args.output)
