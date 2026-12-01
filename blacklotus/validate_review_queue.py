@@ -84,6 +84,7 @@ class Period:
     arrivals: list[Arrival]
     opening: Calibration | None = None
     switch_id: str | None = None
+    submission_scores: dict[str, float] | None = None
 
     def simulate(self, quantile=None):
         policy = self.calibration.policy(quantile)
@@ -107,14 +108,23 @@ def score_period(records, canonical, days, scorer, start, stop, *, train_count=N
         reference_end = train_count
     reference_start = min(history, fit)
     reference, scores = scorer(fit, slice(reference_start, reference_end), slice(first, end))
-    week_scores = reference[history - reference_start:first - reference_start]
     reference_days = FOLD_DAYS if train_count is None else len(set(days[fit:reference_end]))
     normal = threshold_for_budget(reference[fit - reference_start:], reference_days)
     previous_week = canonical[history:first]
+    week_scores = reference[history - reference_start:first - reference_start]
     calibration = calibrate(previous_week, week_scores, start, normal)
     originals = canonical[first:end]
-    score_by_id = {d.operation.record_id: float(score) for d, score in zip(originals, scores, strict=True)}
-    # Cohorts belong to the first arrival. A copy on a later day inherits the original decision.
+    keys = [d.operation.record_id for d in originals]
+    submission_scores = dict(zip(keys, map(float, scores), strict=True)) if train_count is not None else None
+    opening = None
+    if train_count is not None and first < train_count:
+        # Before the first test delivery, both the scores and threshold must be causal.
+        opening_reference, opening_scores = scorer(history, slice(history, first), slice(first, train_count))
+        opening = calibrate(previous_week, opening_reference, start,
+                            threshold_for_budget(opening_reference, FOLD_DAYS))
+        scores = np.concatenate((opening_scores, scores[train_count - first:]))
+
+    score_by_id = dict(zip(keys, map(float, scores), strict=True))
     arrivals = []
     switch_id = None
     for i, record in enumerate(records):
@@ -123,14 +133,9 @@ def score_period(records, canonical, days, scorer, start, stop, *, train_count=N
             if split_at is not None and i >= split_at and switch_id is None:
                 switch_id = record.record_id
             arrivals.append(Arrival(record.record_id, key, record.received_at, score_by_id[key]))
-    opening = None
-    if train_count is not None and first < train_count:
-        # Until the first test delivery, the bookings must reflect only the information available that morning.
-        morning_normal = threshold_for_budget(week_scores, FOLD_DAYS)
-        opening = calibrate(previous_week, week_scores, start, morning_normal)
-        if switch_id is None:
-            calibration, opening = opening, None
-    return Period(start, stop, calibration, originals, scores, arrivals, opening, switch_id)
+    if opening is not None and switch_id is None:
+        calibration, opening = opening, None
+    return Period(start, stop, calibration, originals, scores, arrivals, opening, switch_id, submission_scores)
 
 
 def known_complaints(canonical, rows, cutoff):
@@ -218,7 +223,7 @@ def detail_rows(period, fifo, priority, linked, split_by_id, *, model):
             amount_rub=op.amount_rub, balance_share=features.balance_share,
             sender_operations_15m=features.sender_15m if op.sender else None, channel=op.channel,
             model=model, above_normal_threshold=int(arrival.score >= before.threshold),
-            submission_is_fraud=(int(arrival.score >= period.calibration.normal)
+            submission_is_fraud=(int(period.submission_scores[key] >= period.calibration.normal)
                                  if model == ENSEMBLE and split_by_id[arrival.record_id] == "test" else None),
             model_uses_vendor=int(model == WEAK_VENDOR), vendor_score_at_arrival=features.vendor_score,
             vendor_scored_msk=(features.vendor_scored_at.astimezone(MSK).isoformat()
@@ -358,8 +363,14 @@ def compare(etl_dir, output_dir, *, model=ENSEMBLE, data_dir=DATA_DIR, assumed_u
             linked = known_complaints(canonical, complaints, midnight(stop) + FOLLOW_UP)
             validation_results = {"fifo": validation.simulate(), "priority": validation.simulate(quantile)}
             for policy, run in validation_results.items():
+                by_day = Counter(moscow_day(run.decisions[key].original.received_at) for key in run.reviews)
+                statuses = Counter(decision.status for decision in run.decisions.values())
+                total_complaints = sum(d.operation.record_id in linked for d in validation.originals)
                 weekly.append(dict(start=start, stop_exclusive=stop, policy=policy,
                                    strict_quantile=quantile if policy == "priority" else None, tuning_weeks=len(dev),
+                                   total_complaints=total_complaints,
+                                   peak_daily_reviews=max(by_day.values(), default=0),
+                                   over_limit=statuses[Status.OVER_LIMIT], reserved=statuses[Status.RESERVED],
                                    **summarize_reviews([run], linked)))
         test = period(moscow_day(first_test), moscow_day(test_end) + DAY, test_stream=True)
 
