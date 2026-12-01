@@ -277,7 +277,7 @@ def main():
     bench = subs.add_parser("benchmark")
     bench.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "multilayer")
     pred = subs.add_parser("export")
-    pred.add_argument("--model", choices=(*MODELS, BLEND), default="hist_context")
+    pred.add_argument("--model", choices=(*MODELS, BLEND), default="hist_context_cold")
     pred.add_argument("--target-rate", type=float, help="Доля кандидатов на калибровке, например 0.02")
     pred.add_argument("--output", type=Path)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)

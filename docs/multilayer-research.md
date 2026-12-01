@@ -70,7 +70,7 @@ python3 -m pip install -r requirements/multilayer.txt
 python3 -m blacklotus.multilayer benchmark --output-dir outputs/multilayer
 python3 -m blacklotus.multilayer export --model hist_context --output outputs/multilayer/submission.csv
 python3 -m blacklotus.multilayer export --model checkpoint --output outputs/multilayer/checkpoint.csv
-cmp outputs/multilayer/submission.csv submission.csv
+cmp outputs/multilayer/submission.csv docs/results/multilayer/submission.csv
 ```
 
-Для экспорта `hist_context` достаточно основного `requirements.txt`. Полная сравнительная проверка использует дополнительную зависимость CatBoost. Обе модели работают на CPU. В этой ветке корневой CSV, ноутбук сдачи и команда `python3 -m blacklotus.multilayer export` используют `hist_context`. SHA-256 старой выгрузки `checkpoint` — `ac1e5d961bf1150f94f72f7ef6bd3df0adb521907b546ff55cba2d98e19bd487`.
+Для экспорта `hist_context` достаточно основного `requirements.txt`. Полная сравнительная проверка использует дополнительную зависимость CatBoost. Обе модели работают на CPU. Отчёт относится к версии `hist_context` с долей 2,5%. [Текущая сдача с долей 2%](../README.md). SHA-256 старой выгрузки `checkpoint` — `ac1e5d961bf1150f94f72f7ef6bd3df0adb521907b546ff55cba2d98e19bd487`.
