@@ -32,4 +32,4 @@ python3 -m blacklotus.optimize_blacklotus
 python3 -m unittest tests.test_checkpoint2_analysis
 ```
 
-Ноутбук базового бустинга проверяет приведённую контрольную сумму. На ЧП‑2 основным стал бустинг с пуассоновским признаком и публичным F1 0,7709. Его CSV воспроизводится через отдельный ноутбук сдачи. [Базовый бустинг](../notebooks/blacklotus_candidate.ipynb) · [Ноутбук сдачи ЧП‑2](../notebooks/blacklotus_submission.ipynb)
+Ноутбук базового бустинга проверяет приведённую контрольную сумму. Пуассоновский бустинг получил публичный F1 0,7709. Кандидат в этой ветке добавляет категорию и тип операции и поведенческие признаки. [Предыдущий ноутбук ЧП‑2](https://github.com/mote4ka/reu-0/blob/9e4bcd4682aebd742a48acf24f048298d49f9cfe/notebooks/blacklotus_submission.ipynb) · [Ноутбук кандидата](../notebooks/blacklotus_submission.ipynb)
