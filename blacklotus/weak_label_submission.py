@@ -48,6 +48,17 @@ def prepared_categories(etl_dir, records):
     return tuple(matrices)
 
 
+def input_matrix(decisions, base, velocity, behavior):
+    operations = [d.operation for d in decisions]
+    columns = [base]
+    if velocity is not None:
+        columns.append([velocity.observe(op.sender, op.event_at) for op in operations])
+    if behavior is not None:
+        signals = [behavior.spending(op) + behavior.recipient_activity(op) for op in operations]
+        columns.append(np.asarray(signals, dtype=float).reshape(len(operations), len(SPEND_INBOUND_FEATURES)))
+    return np.column_stack(columns)
+
+
 def predict_splits(output, records, matrices, complaints, *,
                    use_vendor, with_poisson, with_spend_inbound=False, categories=None):
     train = canonical_decisions(records["train"])
@@ -59,14 +70,7 @@ def predict_splits(output, records, matrices, complaints, *,
         behavior = BehaviorHistory() if with_spend_inbound else None
         # Continue the same history across the split. Duplicates inherit their original vector.
         for split, decisions in (("train", train), ("test", canonical_decisions(test_records))):
-            operations = [d.operation for d in decisions]
-            columns = [inputs[split][model]]
-            if velocity is not None:
-                columns.append([velocity.observe(op.sender, op.event_at) for op in operations])
-            if behavior is not None:
-                signals = [behavior.spending(op) + behavior.recipient_activity(op) for op in operations]
-                columns.append(np.asarray(signals, dtype=float).reshape(len(operations), len(SPEND_INBOUND_FEATURES)))
-            inputs[split][model] = np.column_stack(columns)
+            inputs[split][model] = input_matrix(decisions, inputs[split][model], velocity, behavior)
     if with_poisson:
         print("Бустинг с пуассоновским признаком всплеска активности")
     if with_spend_inbound:
