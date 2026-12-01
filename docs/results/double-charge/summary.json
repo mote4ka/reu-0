@@ -1,0 +1,21 @@
+{
+  "rows": 80204,
+  "canonical": 79046,
+  "complaints": 46,
+  "linked_unique": 44,
+  "linked_72h": 40,
+  "linkage": {
+    "linked_complaints": 44,
+    "missing_transaction_id": 2
+  },
+  "horizon_audit": {
+    "linked_complaints": 40,
+    "missing_transaction_id": 2,
+    "after_follow_up": 4
+  },
+  "extra_rows": 1158,
+  "originals_redelivered": 1158,
+  "linked_redelivered": 2,
+  "strict_fields": 39,
+  "full_72h": 43
+}

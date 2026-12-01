@@ -23,7 +23,7 @@ from .payment_context import PaymentContext
 from .relationship_features import RelationshipHistory
 from .review_queue import Arrival, replay
 from .validate_review_queue import WEEK, calibrate, known_complaints, midnight
-from .velocity import SenderVelocity
+from .velocity import RECENT_WINDOW, SenderVelocity
 from .weak_label_submission import INPUTS, input_matrix, protect_output, raw_categories
 
 
@@ -57,9 +57,13 @@ class Data:
     train_end: datetime
 
 
-def load_data(data_dir, include_test=False):
+def load_data(data_dir, include_test=False, *, poisson_windows=(RECENT_WINDOW,)):
+    """Keep personal and sparse-history scores separate for each requested window."""
+    velocities = [SenderVelocity(window) for window in poisson_windows]
+    if not velocities:
+        raise ValueError("At least one Poisson window is required.")
     replay_state = Replay(load_vendor(data_dir / "vendor_scores.csv"))
-    history, velocity, behavior = ExtendedHistory(), SenderVelocity(), BehaviorHistory()
+    history, behavior = ExtendedHistory(), BehaviorHistory()
     context, graph = PaymentContext(), RelationshipHistory()
     decisions, numeric, categories = [], [], []
     context_values, extra_categories, graph_values, sparse_velocity = [], [], [], []
@@ -68,11 +72,12 @@ def load_data(data_dir, include_test=False):
         file = data_dir / f"{split}.csv"
         records, matrices = read_features(file, replay_state, history)
         originals = canonical_decisions(records)
-        speeds = np.asarray([velocity.observe_scores(d.operation.sender, d.operation.event_at)
-                             for d in originals], dtype=float).reshape(-1, 2)
-        bank = np.column_stack((matrices[WEAK_VENDOR], speeds[:, 0]))
+        speeds = [np.asarray([v.observe_scores(d.operation.sender, d.operation.event_at)
+                              for d in originals], dtype=float).reshape(-1, 2) for v in velocities]
+        bank = np.column_stack([matrices[WEAK_VENDOR], *(values[:, 0] for values in speeds)])
         numeric.append(input_matrix(originals, bank, None, behavior))
-        sparse_velocity.append(speeds[:, 1])
+        sparse_columns = [values[:, 1] for values in speeds]
+        sparse_velocity.append(sparse_columns[0] if len(speeds) == 1 else np.column_stack(sparse_columns))
         categories.append(raw_categories(records))
         decisions.extend(originals)
         for raw, record in zip(read_rows(file), records, strict=True):

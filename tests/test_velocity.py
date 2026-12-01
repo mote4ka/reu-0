@@ -32,6 +32,27 @@ class SenderVelocityTest(unittest.TestCase):
         feature.observe("a", self.now + timedelta(minutes=1))
         self.assertEqual(feature.observe("a", self.now), control.observe("a", self.now))
 
+    def test_hourly_score_uses_hourly_expectation_and_excludes_the_whole_hour_from_history(self):
+        hour = timedelta(hours=1)
+        velocity = SenderVelocity(hour)
+        for days in (3, 2, 1):
+            velocity.observe("a", self.now - timedelta(days=days))
+        for minutes in (60, 35, 10, 0, -5):
+            velocity.observe("a", self.now - timedelta(minutes=minutes))
+        expected = 4 * hour / (timedelta(days=4) - hour)
+        score, sparse = velocity.observe_scores("a", self.now)
+        self.assertAlmostEqual(score, math.sqrt(2 * (3 * math.log(3 / expected) - 3 + expected)))
+        self.assertTrue(math.isnan(sparse))
+
+    def test_hourly_sparse_score_uses_events_outside_the_hour_for_personal_baseline(self):
+        velocity = SenderVelocity(timedelta(hours=1))
+        for minutes in (40, 30, 20):
+            velocity.observe("a", self.now - timedelta(minutes=minutes))
+        personal, sparse = velocity.observe_scores("a", self.now)
+        self.assertTrue(math.isnan(personal))
+        expected = 1 / 24
+        self.assertAlmostEqual(sparse, math.sqrt(2 * (3 * math.log(3 / expected) - 3 + expected)))
+
     def test_sparse_and_unknown_history_is_missing(self):
         feature = SenderVelocity()
         self.assertTrue(math.isnan(feature.observe("", self.now)))
