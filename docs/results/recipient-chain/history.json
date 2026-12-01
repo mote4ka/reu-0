@@ -1,0 +1,100 @@
+{
+  "start": "2026-09-12",
+  "stop_exclusive": "2026-10-17",
+  "totals": {
+    "poisson": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1342,
+      "fifo_reviews": 1143,
+      "fifo_complaints": 174,
+      "fifo_overflow": 199
+    },
+    "spend_inbound": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 197,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1336,
+      "fifo_reviews": 1143,
+      "fifo_complaints": 175,
+      "fifo_overflow": 193
+    },
+    "pair": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1324,
+      "fifo_reviews": 1139,
+      "fifo_complaints": 177,
+      "fifo_overflow": 185
+    },
+    "first_senders": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 193,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1334,
+      "fifo_reviews": 1145,
+      "fifo_complaints": 173,
+      "fifo_overflow": 189
+    },
+    "chain": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1344,
+      "fifo_reviews": 1149,
+      "fifo_complaints": 173,
+      "fifo_overflow": 195
+    },
+    "pair_first_chain": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1351,
+      "fifo_reviews": 1154,
+      "fifo_complaints": 173,
+      "fifo_overflow": 197
+    },
+    "spend_inbound_pair_first_chain": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 197,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1358,
+      "fifo_reviews": 1153,
+      "fifo_complaints": 175,
+      "fifo_overflow": 205
+    }
+  },
+  "available": {
+    "pair_transfers_30d": 16383,
+    "pair_last_transfer_hours": 3489,
+    "sender_operations_30d": 16383,
+    "sender_observed_history_days": 16022,
+    "new_recipient_30d": 14551,
+    "recipient_first_senders_60m": 16383,
+    "recipient_expected_first_senders_60m": 6173,
+    "recipient_first_senders_burst_60m": 6173,
+    "chain_sources_30m": 16383,
+    "chain_latest_inbound_minutes": 78,
+    "chain_outbound_to_inbound_sum": 75,
+    "chain_closest_amount_log_ratio": 75
+  },
+  "chain_detection": {
+    "two_hops": {
+      "operations": 78,
+      "complaints": 0
+    },
+    "fast_similar_amount": {
+      "operations": 2,
+      "complaints": 0
+    }
+  }
+}

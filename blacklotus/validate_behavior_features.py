@@ -76,8 +76,10 @@ def model_inputs(directory, train, base):
 
 def validate(records, train, days, complaints, inputs, p2p, channels, start, stop):
     report = []
-    discount = {name: np.where(np.isin(channels, channel_names), DISCOUNT, 1.0)
-                for name, channel_names in DISCOUNTS.items()}
+    discount = {}
+    if channels is not None:
+        discount = {name: np.where(np.isin(channels, channel_names), DISCOUNT, 1.0)
+                    for name, channel_names in DISCOUNTS.items()}
     with threadpool_limits(limits=1):
         for first in range((stop - start).days // FOLD_DAYS):
             week = start + first * WEEK
@@ -101,7 +103,8 @@ def validate(records, train, days, complaints, inputs, p2p, channels, start, sto
             ref, scores = results["poisson"]
             for name, factor in discount.items():
                 results[name] = ref * factor[calibration], scores * factor[evaluation]
-            results["p2p_rule"] = p2p[calibration].astype(float), p2p[evaluation].astype(float)
+            if p2p is not None:
+                results["p2p_rule"] = p2p[calibration].astype(float), p2p[evaluation].astype(float)
 
             for name, (reference, values) in results.items():
                 threshold = (1.0 if name == "p2p_rule"

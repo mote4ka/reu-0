@@ -1,0 +1,63 @@
+{
+  "thresholds": {
+    "minutes": 5,
+    "min_amount_ratio": 0.8,
+    "max_amount_ratio": 1.2
+  },
+  "historical": {
+    "two_hops": {
+      "operations": 78,
+      "complaints": 0
+    },
+    "fast_similar_amount": {
+      "operations": 2,
+      "complaints": 0
+    }
+  },
+  "synthetic": {
+    "chain-42": {
+      "two_hops": {
+        "fraud_chain": {
+          "rows": 60,
+          "flagged": 60
+        },
+        "legit_chain": {
+          "rows": 60,
+          "flagged": 60
+        }
+      },
+      "fast_similar_amount": {
+        "fraud_chain": {
+          "rows": 60,
+          "flagged": 51
+        },
+        "legit_chain": {
+          "rows": 60,
+          "flagged": 5
+        }
+      }
+    },
+    "chain-20261201": {
+      "two_hops": {
+        "fraud_chain": {
+          "rows": 60,
+          "flagged": 60
+        },
+        "legit_chain": {
+          "rows": 60,
+          "flagged": 60
+        }
+      },
+      "fast_similar_amount": {
+        "fraud_chain": {
+          "rows": 60,
+          "flagged": 49
+        },
+        "legit_chain": {
+          "rows": 60,
+          "flagged": 2
+        }
+      }
+    }
+  }
+}

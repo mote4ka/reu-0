@@ -237,15 +237,20 @@ def validate(train, matrices, complaints_file, train_end):
     return winner, recent[(40, winner)]["top"] > recent[(40, BASELINE)]["top"]
 
 
-def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file):
-    if not train or not test_records:
-        raise ValueError("Для выгрузки нужны непустые train.csv и test.csv")
-    test = canonical_decisions(test_records)
+def candidate_calibration(train):
     training_dates = [moscow_day(d.operation.received_at) for d in train]
     fit_end = bisect_left(training_dates, training_dates[-1] - timedelta(days=FOLD_DAYS - 1))
     if not 0 < fit_end < len(train):
         raise ValueError("Нужны отдельные периоды обучения и калибровки")
-    calibration = slice(fit_end, None)
+    return slice(fit_end, None), len(set(training_dates[fit_end:]))
+
+
+def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file):
+    if not train or not test_records:
+        raise ValueError("Для выгрузки нужны непустые train.csv и test.csv")
+    test = canonical_decisions(test_records)
+    calibration, calibration_days = candidate_calibration(train)
+    fit_end = calibration.start
     train_index = {d.operation.record_id: i for i, d in enumerate(train)}
     inherited = sorted({train_index[r.decision.operation.record_id] for r in test_records
                         if r.decision.operation.record_id in train_index})
@@ -264,7 +269,7 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
         forest_reference, forest_score = isolation_anomalies(forest[:fit_end], forest[calibration], prediction_matrix(FOREST))
         score = 0.7 * rarity(reference, score) + 0.3 * rarity(forest_reference, forest_score)
         reference = 0.7 * rarity(reference, reference) + 0.3 * rarity(forest_reference, forest_reference)
-    threshold = threshold_for_budget(reference, len(set(training_dates[calibration])))
+    threshold = threshold_for_budget(reference, calibration_days)
     selected = {d.operation.record_id for d, s in zip(targets, score, strict=True) if s >= threshold}
     write_predictions(path, test_records, selected)
     counts = sum(simulate_queue(test, score[:len(test)], threshold, 40).values(), Counter())
