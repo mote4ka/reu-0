@@ -16,7 +16,10 @@ PRIOR_EVENTS = 1
 class SenderVelocity:
     """Observe canonical operations in arrival order, using earlier event times."""
 
-    def __init__(self):
+    def __init__(self, recent_window=RECENT_WINDOW):
+        if not timedelta(0) < recent_window < HISTORY_WINDOW:
+            raise ValueError("The recent window must be positive and shorter than the history.")
+        self.recent_window = recent_window
         self._events = defaultdict(list)
 
     def observe(self, sender, event_at):
@@ -29,7 +32,7 @@ class SenderVelocity:
             return math.nan, math.nan
 
         history = self._events[sender]
-        boundary = event_at - RECENT_WINDOW
+        boundary = event_at - self.recent_window
         start = event_at - HISTORY_WINDOW
         old_start = bisect_left(history, start)
         recent_start = bisect_left(history, boundary, lo=old_start)
@@ -38,7 +41,7 @@ class SenderVelocity:
         # Exposure starts at the first event already known to precede the recent window.
         # A first payment (or only very recent history) starts with one prior event/day.
         exposure = boundary - max(start, history[0]) if recent_start else timedelta(0)
-        expected = (older_count + PRIOR_EVENTS) * (RECENT_WINDOW / (exposure + PRIOR_EXPOSURE))
+        expected = (older_count + PRIOR_EVENTS) * (self.recent_window / (exposure + PRIOR_EXPOSURE))
         count = end - recent_start
         if count == 0:
             score = -math.sqrt(2 * expected)
