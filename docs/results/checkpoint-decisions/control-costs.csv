@@ -1,0 +1,10 @@
+model,reviews,linked,missed_linked,scenario,avoided_rub,delay_rub,service_rub,net_rub
+checkpoint,416,79,66,low,857400.0,3731300.0,0,-2873900.0
+checkpoint,416,79,66,middle,3067200.0,3393200.0,0,-326000.0
+checkpoint,416,79,66,high,4508000.0,3033000.0,0,1475000.0
+hist_context,407,87,58,low,934000.0,3603000.0,0,-2669000.0
+hist_context,407,87,58,middle,3296000.0,3246000.0,0,50000.0
+hist_context,407,87,58,high,4760000.0,2880000.0,0,1880000.0
+hist_context_cold,348,81,64,low,863400.0,3048300.0,0,-2184900.0
+hist_context_cold,348,81,64,middle,3019200.0,2725200.0,0,294000.0
+hist_context_cold,348,81,64,high,4308000.0,2403000.0,0,1905000.0
