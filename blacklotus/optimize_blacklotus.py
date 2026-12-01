@@ -269,6 +269,7 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
     write_predictions(path, test_records, selected)
     counts = sum(simulate_queue(test, score[:len(test)], threshold, 40).values(), Counter())
     labels = sum(r.decision.operation.record_id in selected for r in test_records)
+    print(f"Порог кандидата {threshold:.10f}")
     print(f"Кандидат {path.name} · {len(test_records):,} строк · {labels:,} меток 1 · "
           f"{counts['candidates']:,} уникальных кандидатов · {counts['admitted']:,} в очередь · {counts['overflow']:,} сверх лимита")
 

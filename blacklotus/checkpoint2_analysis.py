@@ -202,7 +202,7 @@ def test_summary(train, train_features, test_records, test_features, expected_pa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
-    parser.add_argument("--submission", type=Path, default=PROJECT_ROOT / "submission.csv")
+    parser.add_argument("--submission", type=Path, default=PROJECT_ROOT / "docs" / "results" / "ensemble-submission.csv")
     args = parser.parse_args()
     replay = Replay({})
     train_path = args.data_dir / "train.csv"
