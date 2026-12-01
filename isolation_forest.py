@@ -67,15 +67,20 @@ def feature_matrix(decisions, vectors):
     return values
 
 
-def isolation_anomalies(train, calibration, operations):
+def fit_isolation_scorer(train):
     imputer = SimpleImputer(strategy="median", keep_empty_features=True)
     train = imputer.fit_transform(train)
-    calibration = imputer.transform(calibration)
-    operations = imputer.transform(operations)
     model = IsolationForest(n_estimators=200, random_state=42, n_jobs=-1)
     model.fit(train)
 
-    return -model.score_samples(calibration), -model.score_samples(operations)
+    def score(values):
+        return -model.score_samples(imputer.transform(values))
+    return score
+
+
+def isolation_anomalies(train, calibration, operations):
+    score = fit_isolation_scorer(train)
+    return score(calibration), score(operations)
 
 
 def fit_and_score(history, operations):

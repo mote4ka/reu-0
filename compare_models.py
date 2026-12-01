@@ -147,19 +147,23 @@ def collect_model_data(path, replay, *, include_reference=False, include_sender_
     return records, matrices
 
 
-def autoencoder_anomalies(train, calibration, operations):
+def fit_autoencoder_scorer(train):
     preprocess = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), RobustScaler())
     train_scaled = np.clip(preprocess.fit_transform(train), -10, 10)
-    calibration_scaled = np.clip(preprocess.transform(calibration), -10, 10)
-    operations_scaled = np.clip(preprocess.transform(operations), -10, 10)
     model = MLPRegressor(hidden_layer_sizes=(10, 4, 10), activation="relu", solver="adam",
                          max_iter=50, batch_size=512, random_state=42, early_stopping=False, tol=0.0001)
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=ConvergenceWarning)
         model.fit(train_scaled, train_scaled)
-    calibration_error = np.mean((calibration_scaled - model.predict(calibration_scaled)) ** 2, axis=1)
-    operation_error = np.mean((operations_scaled - model.predict(operations_scaled)) ** 2, axis=1)
-    return calibration_error, operation_error
+    def score(values):
+        scaled = np.clip(preprocess.transform(values), -10, 10)
+        return np.mean((scaled - model.predict(scaled)) ** 2, axis=1)
+    return score
+
+
+def autoencoder_anomalies(train, calibration, operations):
+    score = fit_autoencoder_scorer(train)
+    return score(calibration), score(operations)
 
 
 def rarity(calibration, scores):
