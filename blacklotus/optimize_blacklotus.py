@@ -161,12 +161,12 @@ def weak_scores(train, labels, calibration, evaluation):
     return model.predict_proba(calibration)[:, 1], model.predict_proba(evaluation)[:, 1]
 
 
-def known_training_feedback(train, complaints_file, fit_end):
+def known_training_feedback(train, complaints_file, fit_end, *, strict=False):
     cutoff = train[fit_end].operation.received_at
     matured_end = bisect_left(train, cutoff - FOLLOW_UP, hi=fit_end, key=lambda d: d.operation.received_at)
     matured = train[:matured_end]
     rows = read_rows(complaints_file) if isinstance(complaints_file, Path) else complaints_file
-    linked, _ = link_complaint_rows(rows, matured, cutoff, follow_up=FOLLOW_UP)
+    linked, _ = link_complaint_rows(rows, matured, cutoff, follow_up=FOLLOW_UP, strict=strict)
     labels = np.array([d.operation.record_id in linked for d in matured])
     return matured_end, labels
 

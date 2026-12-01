@@ -315,14 +315,21 @@ def link_complaints(path, train, train_end, *, follow_up=None, kinds=None):
     return link_complaint_rows(read_rows(path), train, train_end, follow_up=follow_up, kinds=kinds)
 
 
-def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
+def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None, strict=False):
+    matched, audit = match_complaint_rows(
+        rows, train, train_end, follow_up=follow_up, kinds=kinds, strict=strict
+    )
+    return {op.record_id for op, _, _, _ in matched}, audit
+
+
+def match_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None, strict=False):
     by_transaction = defaultdict(list)
     for decision in train:
         op = decision.operation
         if op.transaction_id:
             by_transaction[op.transaction_id].append(op)
 
-    matches = set()
+    matches = []
     audit = Counter()
     for row in rows:
         if kinds is not None and row["complaint_type"] not in kinds:
@@ -330,7 +337,8 @@ def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
         tx_id = text_key(row["transaction_id"])
         client = party_id(row["client_id"])
         try:
-            created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
+            created_at = datetime.fromisoformat(row["created_at_msk"])
+            created_at = created_at.replace(tzinfo=MSK) if created_at.tzinfo is None else created_at.astimezone(MSK)
         except ValueError:
             audit["invalid_created_at"] += 1
             continue
@@ -342,7 +350,12 @@ def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
             continue
         candidates = [op for op in by_transaction[tx_id]
                       if op.event_at <= created_at and (not client or not op.sender or client == op.sender)]
-        if len(candidates) > 1:
+        if strict:
+            if not client:
+                audit["missing_client_id"] += 1
+                continue
+            candidates = [op for op in candidates if op.sender == client and op.received_at <= created_at]
+        if strict or len(candidates) > 1:
             try:
                 reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
             except ValueError:
@@ -354,10 +367,12 @@ def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
             if follow_up is not None and created_at > operation.received_at + follow_up:
                 audit["after_follow_up"] += 1
                 continue
-            matches.add(operation.record_id)
+            matches.append((operation, created_at, client, text_key(row.get("complaint_type", ""))))
             audit["linked_complaints"] += 1
         else:
             audit["unresolved_complaints"] += 1
+            if len(candidates) > 1:
+                audit["ambiguous_complaints"] += 1
     return matches, audit
 
 
