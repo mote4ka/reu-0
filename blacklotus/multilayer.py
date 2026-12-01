@@ -17,7 +17,7 @@ from .baseline import Replay, canonical_decisions, load_vendor, moscow_day, read
 from .behavior_features import BehaviorHistory
 from .compare_models import FOLLOW_UP, rarity, threshold_for_budget
 from .isolation_forest import write_predictions
-from .optimize_blacklotus import EXPLICIT_DENIAL, WEAK_VENDOR, ExtendedHistory, known_training_feedback, read_features, weak_scores
+from .optimize_blacklotus import EXPLICIT_DENIAL, MODEL_FEATURE_COLUMNS, WEAK_VENDOR, ExtendedHistory, known_training_feedback, read_features, weak_scores
 from .paths import DATA_DIR, OUTPUTS_DIR
 from .payment_context import PaymentContext
 from .relationship_features import RelationshipHistory
@@ -90,7 +90,7 @@ def encoded(values, mature, end, **options):
     return encoder.transform(values[:end])
 
 
-def fold_scores(data, complaints, fit, cut, evaluation, variants):
+def fold_scores(data, complaints, fit, cut, evaluation, variants, *, mask_vendor=None):
     mature, y = known_training_feedback(data.decisions, complaints, fit)
     end = max(cut, int(np.max(evaluation)) + 1)
     base = np.column_stack((data.numeric[:end], encoded(data.categories, mature, end)))
@@ -120,9 +120,14 @@ def fold_scores(data, complaints, fit, cut, evaluation, variants):
         if name not in needed:
             continue
         x = blocks[family]
-        x = x[:, np.isfinite(x[:mature]).any(axis=0)]
+        observed = np.isfinite(x[:mature]).any(axis=0)
+        examples = x[evaluation]  # Advanced indexing copies rows, including train-origin redeliveries.
+        if mask_vendor is not None:
+            examples[mask_vendor, len(MODEL_FEATURE_COLUMNS)] = np.nan
+        examples = examples[:, observed]
+        x = x[:, observed]
         if learner == "hist":
-            results[name] = weak_scores(x[:mature], y, x[fit:cut], x[evaluation])
+            results[name] = weak_scores(x[:mature], y, x[fit:cut], examples)
         else:
             from catboost import CatBoostClassifier
 
@@ -130,7 +135,7 @@ def fold_scores(data, complaints, fit, cut, evaluation, variants):
                                        random_seed=42, thread_count=2, verbose=False, allow_writing_files=False)
             weights = np.where(y, np.sqrt(np.count_nonzero(~y) / np.count_nonzero(y)), 1.0)
             model.fit(x[:mature], y.astype(int), sample_weight=weights)
-            results[name] = (model.predict_proba(x[fit:cut])[:, 1], model.predict_proba(x[evaluation])[:, 1])
+            results[name] = (model.predict_proba(x[fit:cut])[:, 1], model.predict_proba(examples)[:, 1])
     if BLEND in variants:
         hr, hs = results["checkpoint"]
         cr, cs = results["cat_all"]
@@ -138,9 +143,10 @@ def fold_scores(data, complaints, fit, cut, evaluation, variants):
     return {name: results[name] for name in variants}
 
 
-def evaluate(period, scores, previous, reference, start, linked, denied):
-    threshold = threshold_for_budget(reference, WEEK.days)
-    calibration = calibrate(previous, reference, start, threshold)
+def evaluate(period, scores, previous, reference, start, linked, denied, *, calibration=None):
+    if calibration is None:
+        calibration = calibrate(previous, reference, start, threshold_for_budget(reference, WEEK.days))
+    threshold = calibration.normal
     arrivals = [Arrival(d.operation.record_id, d.operation.record_id, d.operation.received_at, float(s))
                 for d, s in zip(period, scores, strict=True)]
     queue = replay(arrivals, calibration.policy(.25))
@@ -226,9 +232,7 @@ def benchmark(data_dir, output):
     print("Selected on development:", selected)
 
 
-def export(data_dir, output, model):
-    protect_output(output, [data_dir.parent / "submission.csv", *(data_dir / name for name in INPUTS)])
-    data = load_data(data_dir, include_test=True)
+def submission_split(data):
     cut = data.train_count
     train_days = [moscow_day(d.operation.received_at) for d in data.decisions[:cut]]
     fit = bisect_left(train_days, train_days[-1] - timedelta(days=WEEK.days - 1))
@@ -236,9 +240,16 @@ def export(data_dir, output, model):
     index = {d.operation.record_id: i for i, d in enumerate(data.decisions)}
     original_ids = list(dict.fromkeys(r.decision.operation.record_id for r in data.test_records))
     evaluation = np.array([index[key] for key in original_ids])
+    return fit, cut, evaluation, original_ids, len(set(train_days[fit:]))
+
+
+def export(data_dir, output, model):
+    protect_output(output, [data_dir.parent / "submission.csv", *(data_dir / name for name in INPUTS)])
+    data = load_data(data_dir, include_test=True)
+    fit, cut, evaluation, original_ids, cal_days = submission_split(data)
     complaints = list(read_rows(data_dir / "complaints.csv"))
     ref, scores = fold_scores(data, complaints, fit, cut, evaluation, [model])[model]
-    threshold = threshold_for_budget(ref, len(set(train_days[fit:])))
+    threshold = threshold_for_budget(ref, cal_days)
     positive = {key for key, s in zip(original_ids, scores, strict=True) if s >= threshold}
     write_predictions(output, data.test_records, positive)
     print(model, "threshold", threshold, "rows", len(data.test_records), "unique flagged", len(positive), output)
@@ -250,15 +261,15 @@ def main():
     bench = subs.add_parser("benchmark")
     bench.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "multilayer")
     pred = subs.add_parser("export")
-    pred.add_argument("--model", choices=VARIANTS, required=True)
-    pred.add_argument("--output", type=Path, required=True)
+    pred.add_argument("--model", choices=VARIANTS, default="hist_context")
+    pred.add_argument("--output", type=Path)
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args()
     with threadpool_limits(limits=1):
         if args.command == "benchmark":
             benchmark(args.data_dir, args.output_dir)
         else:
-            export(args.data_dir, args.output, args.model)
+            export(args.data_dir, args.output or OUTPUTS_DIR / args.model / "submission.csv", args.model)
 
 
 if __name__ == "__main__":
