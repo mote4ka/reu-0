@@ -1,0 +1,197 @@
+{
+  "start_msk": "2026-09-12",
+  "stop_exclusive_msk": "2026-10-17",
+  "daily_review_limit": 40,
+  "last_week_strict_quantile": 0.25,
+  "channel_score_multiplier": 0.8,
+  "totals": {
+    "poisson": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1342,
+      "fifo_reviews": 1143,
+      "fifo_complaints": 174,
+      "fifo_overflow": 199
+    },
+    "p2p_feature": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 195,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1341,
+      "fifo_reviews": 1146,
+      "fifo_complaints": 173,
+      "fifo_overflow": 195
+    },
+    "venue_id": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 190,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1353,
+      "fifo_reviews": 1155,
+      "fifo_complaints": 171,
+      "fifo_overflow": 198
+    },
+    "spend": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 197,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1334,
+      "fifo_reviews": 1146,
+      "fifo_complaints": 175,
+      "fifo_overflow": 188
+    },
+    "venue": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1335,
+      "fifo_reviews": 1146,
+      "fifo_complaints": 170,
+      "fifo_overflow": 189
+    },
+    "inbound": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1346,
+      "fifo_reviews": 1147,
+      "fifo_complaints": 173,
+      "fifo_overflow": 199
+    },
+    "spend_venue": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 192,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1332,
+      "fifo_reviews": 1136,
+      "fifo_complaints": 170,
+      "fifo_overflow": 196
+    },
+    "spend_inbound": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 197,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1336,
+      "fifo_reviews": 1143,
+      "fifo_complaints": 175,
+      "fifo_overflow": 193
+    },
+    "venue_inbound": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 195,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1336,
+      "fifo_reviews": 1139,
+      "fifo_complaints": 168,
+      "fifo_overflow": 197
+    },
+    "spend_venue_inbound": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 193,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1325,
+      "fifo_reviews": 1133,
+      "fifo_complaints": 168,
+      "fifo_overflow": 192
+    },
+    "atm_discount": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 194,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1336,
+      "fifo_reviews": 1140,
+      "fifo_complaints": 175,
+      "fifo_overflow": 196
+    },
+    "pos_discount": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 195,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1328,
+      "fifo_reviews": 1135,
+      "fifo_complaints": 172,
+      "fifo_overflow": 193
+    },
+    "atm_pos_discount": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 196,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 1320,
+      "fifo_reviews": 1133,
+      "fifo_complaints": 173,
+      "fifo_overflow": 187
+    },
+    "p2p_rule": {
+      "operations": 55421,
+      "complaints": 384,
+      "top40_complaints": 52,
+      "top40_reviewed": 1400,
+      "fifo_candidates": 16383,
+      "fifo_reviews": 1400,
+      "fifo_complaints": 52,
+      "fifo_overflow": 14983
+    }
+  },
+  "channels": {
+    "api": {
+      "operations": 4898,
+      "complaints": 52
+    },
+    "atm": {
+      "operations": 2818,
+      "complaints": 6
+    },
+    "mobile_app": {
+      "operations": 30214,
+      "complaints": 201
+    },
+    "pos": {
+      "operations": 12577,
+      "complaints": 76
+    },
+    "web": {
+      "operations": 4914,
+      "complaints": 49
+    },
+    "p2p": {
+      "operations": 16383,
+      "complaints": 139
+    }
+  },
+  "p2p_daily": {
+    "minimum": 359,
+    "maximum": 757,
+    "mean": 468.0857142857143
+  },
+  "feature_coverage": {
+    "outgoing_balance_share_5m": 48860,
+    "outgoing_balance_share_60m": 48860,
+    "previous_venue_visits_30d": 15261,
+    "previous_channel_visits_30d": 15261,
+    "amount_to_venue_median_30d": 0,
+    "previous_venue_group_visits_30d": 15077,
+    "amount_to_venue_group_median_30d": 184,
+    "amount_to_channel_median_30d": 4698,
+    "recipient_expected_senders_60m": 6644,
+    "recipient_inbound_burst_60m": 6644
+  },
+  "repeated_venue_visits": {
+    "pos": 23,
+    "atm": 5
+  },
+  "training_inputs": "64b0de897c8c3e576bcade17839215703d115ea9e637ebc247009ba744407a5f"
+}
