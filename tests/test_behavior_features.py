@@ -1,9 +1,16 @@
 import math
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
+import numpy as np
+
+from blacklotus.baseline import ScoredRecord
 from blacklotus.behavior_features import BehaviorHistory
+from blacklotus.optimize_blacklotus import WEAK_VENDOR
+from blacklotus.weak_label_submission import predict_splits
 
 
 NOW = datetime(2026, 10, 1, tzinfo=timezone.utc)
@@ -60,6 +67,26 @@ class BehaviorHistoryTest(unittest.TestCase):
         expected, burst = history.observe(payment())[2]
         self.assertAlmostEqual(expected, 3 / 26)
         self.assertAlmostEqual(burst, math.log1p(1 / expected))
+
+    def test_candidate_carries_history_across_the_split_without_counting_a_duplicate(self):
+        first = payment(-2, amount=30)
+        first.record_id = "train"
+        latest = payment()
+        latest.record_id = "test"
+        original, current = SimpleNamespace(operation=first), SimpleNamespace(operation=latest)
+        records = {
+            "train": [ScoredRecord("train", first.event_at, original)],
+            "test": [ScoredRecord("duplicate", NOW - timedelta(minutes=1), original),
+                     ScoredRecord("test", NOW, current)],
+        }
+        inputs = {split: {WEAK_VENDOR: np.zeros((1, 1))} for split in records}
+        with patch("blacklotus.weak_label_submission.predict_candidate") as predict:
+            predict_splits(Path("candidate.csv"), records, inputs, [], use_vendor=True, with_poisson=False,
+                           with_spend_inbound=True)
+
+        matrix = predict.call_args.args[5][WEAK_VENDOR]
+        self.assertEqual(matrix.shape, (1, 6))
+        np.testing.assert_allclose(matrix[0, 2:4], [0.4, 0.4])
 
 
 if __name__ == "__main__":
