@@ -1,0 +1,316 @@
+{
+  "loss_rub": 40000,
+  "honest_delay_rub": 10000,
+  "daily_limit": 40,
+  "economics": {
+    "development_weeks": [
+      "2026-09-12",
+      "2026-09-19",
+      "2026-09-26"
+    ],
+    "gap_week": "2026-10-03",
+    "control_week": "2026-10-10",
+    "scenarios": {
+      "low": {
+        "assumptions": {
+          "fraud_with_complaint": 0.5,
+          "fraud_without_complaint": 0.01,
+          "prevented_share": 0.5,
+          "review_cost": 0
+        },
+        "selected_target": 0,
+        "alternatives": [
+          {
+            "target": 0,
+            "development": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            },
+            "control": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            }
+          },
+          {
+            "target": 10,
+            "development": {
+              "reviewed": 247,
+              "linked": 59,
+              "avoided_rub": 627600.0,
+              "delay_rub": 2156200.0,
+              "service_rub": 0,
+              "net_rub": -1528600.0
+            },
+            "control": {
+              "reviewed": 90,
+              "linked": 31,
+              "avoided_rub": 321800.0,
+              "delay_rub": 739100.0,
+              "service_rub": 0,
+              "net_rub": -417300.0
+            }
+          },
+          {
+            "target": 20,
+            "development": {
+              "reviewed": 460,
+              "linked": 87,
+              "avoided_rub": 944600.0,
+              "delay_rub": 4127700.0,
+              "service_rub": 0,
+              "net_rub": -3183100.0
+            },
+            "control": {
+              "reviewed": 125,
+              "linked": 39,
+              "avoided_rub": 407200.0,
+              "delay_rub": 1046400.0,
+              "service_rub": 0,
+              "net_rub": -639200.0
+            }
+          },
+          {
+            "target": 40,
+            "development": {
+              "reviewed": 687,
+              "linked": 102,
+              "avoided_rub": 1137000.0,
+              "delay_rub": 6301500.0,
+              "service_rub": 0,
+              "net_rub": -5164500.0
+            },
+            "control": {
+              "reviewed": 237,
+              "linked": 50,
+              "avoided_rub": 537400.0,
+              "delay_rub": 2101300.0,
+              "service_rub": 0,
+              "net_rub": -1563900.0
+            }
+          }
+        ]
+      },
+      "middle": {
+        "assumptions": {
+          "fraud_with_complaint": 0.8,
+          "fraud_without_complaint": 0.04,
+          "prevented_share": 1.0,
+          "review_cost": 0
+        },
+        "selected_target": 10,
+        "alternatives": [
+          {
+            "target": 0,
+            "development": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            },
+            "control": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            }
+          },
+          {
+            "target": 10,
+            "development": {
+              "reviewed": 247,
+              "linked": 59,
+              "avoided_rub": 2188800.0,
+              "delay_rub": 1922800.0,
+              "service_rub": 0,
+              "net_rub": 266000.0
+            },
+            "control": {
+              "reviewed": 90,
+              "linked": 31,
+              "avoided_rub": 1086400.0,
+              "delay_rub": 628400.0,
+              "service_rub": 0,
+              "net_rub": 458000.0
+            }
+          },
+          {
+            "target": 20,
+            "development": {
+              "reviewed": 460,
+              "linked": 87,
+              "avoided_rub": 3380800.0,
+              "delay_rub": 3754800.0,
+              "service_rub": 0,
+              "net_rub": -374000.0
+            },
+            "control": {
+              "reviewed": 125,
+              "linked": 39,
+              "avoided_rub": 1385600.0,
+              "delay_rub": 903600.0,
+              "service_rub": 0,
+              "net_rub": 482000.0
+            }
+          },
+          {
+            "target": 40,
+            "development": {
+              "reviewed": 687,
+              "linked": 102,
+              "avoided_rub": 4200000.0,
+              "delay_rub": 5820000.0,
+              "service_rub": 0,
+              "net_rub": -1620000.0
+            },
+            "control": {
+              "reviewed": 237,
+              "linked": 50,
+              "avoided_rub": 1899200.0,
+              "delay_rub": 1895200.0,
+              "service_rub": 0,
+              "net_rub": 4000.0
+            }
+          }
+        ]
+      },
+      "high": {
+        "assumptions": {
+          "fraud_with_complaint": 1.0,
+          "fraud_without_complaint": 0.1,
+          "prevented_share": 1.0,
+          "review_cost": 0
+        },
+        "selected_target": 20,
+        "alternatives": [
+          {
+            "target": 0,
+            "development": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            },
+            "control": {
+              "reviewed": 0,
+              "linked": 0,
+              "avoided_rub": 0.0,
+              "delay_rub": 0.0,
+              "service_rub": 0,
+              "net_rub": 0.0
+            }
+          },
+          {
+            "target": 10,
+            "development": {
+              "reviewed": 247,
+              "linked": 59,
+              "avoided_rub": 3112000.0,
+              "delay_rub": 1692000.0,
+              "service_rub": 0,
+              "net_rub": 1420000.0
+            },
+            "control": {
+              "reviewed": 90,
+              "linked": 31,
+              "avoided_rub": 1476000.0,
+              "delay_rub": 531000.0,
+              "service_rub": 0,
+              "net_rub": 945000.0
+            }
+          },
+          {
+            "target": 20,
+            "development": {
+              "reviewed": 460,
+              "linked": 87,
+              "avoided_rub": 4972000.0,
+              "delay_rub": 3357000.0,
+              "service_rub": 0,
+              "net_rub": 1615000.0
+            },
+            "control": {
+              "reviewed": 125,
+              "linked": 39,
+              "avoided_rub": 1904000.0,
+              "delay_rub": 774000.0,
+              "service_rub": 0,
+              "net_rub": 1130000.0
+            }
+          },
+          {
+            "target": 40,
+            "development": {
+              "reviewed": 687,
+              "linked": 102,
+              "avoided_rub": 6420000.0,
+              "delay_rub": 5265000.0,
+              "service_rub": 0,
+              "net_rub": 1155000.0
+            },
+            "control": {
+              "reviewed": 237,
+              "linked": 50,
+              "avoided_rub": 2748000.0,
+              "delay_rub": 1683000.0,
+              "service_rub": 0,
+              "net_rub": 1065000.0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "outage": {
+    "day": "2026-10-15",
+    "during_msk": "09:00–12:00",
+    "rule_threshold": 2,
+    "normal_threshold": 0.2166013747697773,
+    "strict_threshold": 0.3403266238109095,
+    "replaced": 4,
+    "added": 4,
+    "normal": {
+      "payments": 1474,
+      "reviewed": 40,
+      "over_limit": 8,
+      "reserved": 13,
+      "duplicate_retries": 1474,
+      "linked_reviews": 14,
+      "fallback_payments": 0,
+      "fallback_reviewed": 0,
+      "quota_exhausted": "2026-10-15T18:08:38.689000+03:00"
+    },
+    "outage": {
+      "payments": 1474,
+      "reviewed": 40,
+      "over_limit": 4,
+      "reserved": 14,
+      "duplicate_retries": 1474,
+      "linked_reviews": 13,
+      "fallback_payments": 239,
+      "fallback_reviewed": 2,
+      "quota_exhausted": "2026-10-15T18:27:26.729000+03:00"
+    }
+  },
+  "control_week_arrival_delays": {
+    "unique": 11843,
+    "valid_timestamps": 11274,
+    "invalid_or_future": 569,
+    "p95_seconds": 295.42,
+    "over_5_minutes": 561,
+    "over_1_hour": 85
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "frozen_deployment": "2026-09-26",
+  "control_start": "2026-10-03",
+  "control_end_exclusive": "2026-10-17",
+  "first_observed_vendor_versions": {
+    "v2.4": "2026-09-01T00:20:46.465000+03:00",
+    "v3.0": "2026-10-20T00:22:33.089000+03:00"
+  },
+  "totals": {
+    "frozen": {
+      "unique": 22857,
+      "flagged": 635,
+      "complaints": 145,
+      "hit": 84,
+      "denials": 81,
+      "denial_hit": 67,
+      "checks": 502,
+      "reviewed_complaints": 72,
+      "complaint_f1": 0.2153846153846154,
+      "denial_f1": 0.1871508379888268,
+      "mean_weekly_denial_ap": 0.2505854455975604
+    },
+    "weekly_calibration": {
+      "unique": 22857,
+      "flagged": 486,
+      "complaints": 145,
+      "hit": 81,
+      "denials": 81,
+      "denial_hit": 66,
+      "checks": 429,
+      "reviewed_complaints": 76,
+      "complaint_f1": 0.25673534072900156,
+      "denial_f1": 0.2328042328042328,
+      "mean_weekly_denial_ap": 0.2505854455975604
+    },
+    "weekly_refit": {
+      "unique": 22857,
+      "flagged": 479,
+      "complaints": 145,
+      "hit": 89,
+      "denials": 81,
+      "denial_hit": 72,
+      "checks": 407,
+      "reviewed_complaints": 87,
+      "complaint_f1": 0.28525641025641024,
+      "denial_f1": 0.2571428571428571,
+      "mean_weekly_denial_ap": 0.2925180106318968
+    }
+  },
+  "vendor_ablation": {
+    "vendor_only": {
+      "unique": 22857,
+      "flagged": 518,
+      "complaints": 145,
+      "hit": 8,
+      "denials": 81,
+      "denial_hit": 7,
+      "checks": 486,
+      "reviewed_complaints": 8,
+      "complaint_f1": 0.024132730015082957,
+      "denial_f1": 0.02337228714524207,
+      "mean_weekly_denial_ap": 0.023705768376312195
+    },
+    "bank_only": {
+      "unique": 22857,
+      "flagged": 481,
+      "complaints": 145,
+      "hit": 89,
+      "denials": 81,
+      "denial_hit": 72,
+      "checks": 411,
+      "reviewed_complaints": 83,
+      "complaint_f1": 0.28434504792332266,
+      "denial_f1": 0.25622775800711745,
+      "mean_weekly_denial_ap": 0.286643456701415
+    },
+    "bank_and_vendor": {
+      "unique": 22857,
+      "flagged": 479,
+      "complaints": 145,
+      "hit": 89,
+      "denials": 81,
+      "denial_hit": 72,
+      "checks": 407,
+      "reviewed_complaints": 87,
+      "complaint_f1": 0.28525641025641024,
+      "denial_f1": 0.2571428571428571,
+      "mean_weekly_denial_ap": 0.2925180106318968
+    }
+  },
+  "unseen_vendor_shadow": {
+    "training_versions": [
+      "v2.4"
+    ],
+    "training_unique": 64641,
+    "training_scored": 9482,
+    "threshold": 0.17844502378140922,
+    "unique_test": 19760,
+    "with_unseen_score": 2931,
+    "primary_flags": 515,
+    "shadow_flags": 512,
+    "added": 0,
+    "removed": 3
+  }
+}

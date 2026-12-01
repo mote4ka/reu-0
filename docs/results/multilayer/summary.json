@@ -1,0 +1,249 @@
+{
+  "selected_challenger": "blend_checkpoint_cat",
+  "development": {
+    "checkpoint": {
+      "unique": 21483,
+      "flagged": 454,
+      "complaints": 161,
+      "hit": 67,
+      "denials": 94,
+      "denial_hit": 51,
+      "checks": 428,
+      "reviewed_complaints": 63,
+      "complaint_f1": 0.21788617886178863,
+      "denial_f1": 0.18613138686131386,
+      "mean_weekly_denial_ap": 0.16744123748856138
+    },
+    "cat_base": {
+      "unique": 21483,
+      "flagged": 488,
+      "complaints": 161,
+      "hit": 77,
+      "denials": 94,
+      "denial_hit": 58,
+      "checks": 439,
+      "reviewed_complaints": 75,
+      "complaint_f1": 0.23728813559322035,
+      "denial_f1": 0.19931271477663232,
+      "mean_weekly_denial_ap": 0.1636473642403288
+    },
+    "hist_graph": {
+      "unique": 21483,
+      "flagged": 441,
+      "complaints": 161,
+      "hit": 72,
+      "denials": 94,
+      "denial_hit": 56,
+      "checks": 418,
+      "reviewed_complaints": 68,
+      "complaint_f1": 0.23920265780730898,
+      "denial_f1": 0.20934579439252338,
+      "mean_weekly_denial_ap": 0.15342003306313226
+    },
+    "hist_context": {
+      "unique": 21483,
+      "flagged": 452,
+      "complaints": 161,
+      "hit": 70,
+      "denials": 94,
+      "denial_hit": 54,
+      "checks": 415,
+      "reviewed_complaints": 65,
+      "complaint_f1": 0.22838499184339314,
+      "denial_f1": 0.1978021978021978,
+      "mean_weekly_denial_ap": 0.17089987631694536
+    },
+    "hist_all": {
+      "unique": 21483,
+      "flagged": 435,
+      "complaints": 161,
+      "hit": 67,
+      "denials": 94,
+      "denial_hit": 53,
+      "checks": 405,
+      "reviewed_complaints": 64,
+      "complaint_f1": 0.22483221476510068,
+      "denial_f1": 0.2003780718336484,
+      "mean_weekly_denial_ap": 0.17096429299925497
+    },
+    "cat_all": {
+      "unique": 21483,
+      "flagged": 426,
+      "complaints": 161,
+      "hit": 74,
+      "denials": 94,
+      "denial_hit": 55,
+      "checks": 383,
+      "reviewed_complaints": 72,
+      "complaint_f1": 0.252129471890971,
+      "denial_f1": 0.21153846153846154,
+      "mean_weekly_denial_ap": 0.16192800918066938
+    },
+    "cat_no_comment": {
+      "unique": 21483,
+      "flagged": 485,
+      "complaints": 161,
+      "hit": 74,
+      "denials": 94,
+      "denial_hit": 57,
+      "checks": 428,
+      "reviewed_complaints": 71,
+      "complaint_f1": 0.22910216718266255,
+      "denial_f1": 0.19689119170984457,
+      "mean_weekly_denial_ap": 0.15092456495273332
+    },
+    "blend_checkpoint_cat": {
+      "unique": 21483,
+      "flagged": 439,
+      "complaints": 161,
+      "hit": 77,
+      "denials": 94,
+      "denial_hit": 58,
+      "checks": 407,
+      "reviewed_complaints": 74,
+      "complaint_f1": 0.25666666666666665,
+      "denial_f1": 0.2176360225140713,
+      "mean_weekly_denial_ap": 0.1754618075591396
+    }
+  },
+  "control": {
+    "checkpoint": {
+      "unique": 22857,
+      "flagged": 491,
+      "complaints": 145,
+      "hit": 87,
+      "denials": 81,
+      "denial_hit": 70,
+      "checks": 416,
+      "reviewed_complaints": 79,
+      "complaint_f1": 0.27358490566037735,
+      "denial_f1": 0.24475524475524477,
+      "mean_weekly_denial_ap": 0.2127600106136653
+    },
+    "cat_base": {
+      "unique": 22857,
+      "flagged": 477,
+      "complaints": 145,
+      "hit": 83,
+      "denials": 81,
+      "denial_hit": 66,
+      "checks": 436,
+      "reviewed_complaints": 80,
+      "complaint_f1": 0.26688102893890675,
+      "denial_f1": 0.23655913978494625,
+      "mean_weekly_denial_ap": 0.205208884024417
+    },
+    "hist_graph": {
+      "unique": 22857,
+      "flagged": 479,
+      "complaints": 145,
+      "hit": 85,
+      "denials": 81,
+      "denial_hit": 68,
+      "checks": 419,
+      "reviewed_complaints": 74,
+      "complaint_f1": 0.2724358974358974,
+      "denial_f1": 0.24285714285714285,
+      "mean_weekly_denial_ap": 0.22306129025326993
+    },
+    "hist_context": {
+      "unique": 22857,
+      "flagged": 479,
+      "complaints": 145,
+      "hit": 89,
+      "denials": 81,
+      "denial_hit": 72,
+      "checks": 407,
+      "reviewed_complaints": 87,
+      "complaint_f1": 0.28525641025641024,
+      "denial_f1": 0.2571428571428571,
+      "mean_weekly_denial_ap": 0.2925180106318968
+    },
+    "hist_all": {
+      "unique": 22857,
+      "flagged": 489,
+      "complaints": 145,
+      "hit": 88,
+      "denials": 81,
+      "denial_hit": 72,
+      "checks": 412,
+      "reviewed_complaints": 78,
+      "complaint_f1": 0.277602523659306,
+      "denial_f1": 0.25263157894736843,
+      "mean_weekly_denial_ap": 0.2774574157050518
+    },
+    "cat_all": {
+      "unique": 22857,
+      "flagged": 511,
+      "complaints": 145,
+      "hit": 84,
+      "denials": 81,
+      "denial_hit": 66,
+      "checks": 453,
+      "reviewed_complaints": 80,
+      "complaint_f1": 0.25609756097560976,
+      "denial_f1": 0.22297297297297297,
+      "mean_weekly_denial_ap": 0.23421413187550705
+    },
+    "cat_no_comment": {
+      "unique": 22857,
+      "flagged": 464,
+      "complaints": 145,
+      "hit": 84,
+      "denials": 81,
+      "denial_hit": 67,
+      "checks": 415,
+      "reviewed_complaints": 81,
+      "complaint_f1": 0.27586206896551724,
+      "denial_f1": 0.24587155963302754,
+      "mean_weekly_denial_ap": 0.2386857324321603
+    },
+    "blend_checkpoint_cat": {
+      "unique": 22857,
+      "flagged": 503,
+      "complaints": 145,
+      "hit": 89,
+      "denials": 81,
+      "denial_hit": 71,
+      "checks": 444,
+      "reviewed_complaints": 82,
+      "complaint_f1": 0.27469135802469136,
+      "denial_f1": 0.24315068493150685,
+      "mean_weekly_denial_ap": 0.22879043100818164
+    }
+  },
+  "paired_control_denial_f1_delta": {
+    "checkpoint": [
+      0.0,
+      0.0
+    ],
+    "cat_base": [
+      -0.03972280138993143,
+      0.021350753414498116
+    ],
+    "hist_graph": [
+      -0.018281889823596208,
+      0.00984809200012809
+    ],
+    "hist_context": [
+      0.00282366725698584,
+      0.02202900991266924
+    ],
+    "hist_all": [
+      -0.0024204397823125562,
+      0.01854376697935119
+    ],
+    "cat_all": [
+      -0.04781601671524763,
+      0.0022033688825017373
+    ],
+    "cat_no_comment": [
+      -0.020698710931499047,
+      0.0248232456719968
+    ],
+    "blend_checkpoint_cat": [
+      -0.016854791869233797,
+      0.012440517595113422
+    ]
+  }
+}

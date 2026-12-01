@@ -17,7 +17,6 @@ from threadpoolctl import threadpool_limits
 from .baseline import Decision, MSK, REVIEW_LIMIT, canonical_decisions, link_complaint_rows, moscow_day
 from .checkpoint2_analysis import simulate_queue
 from .compare_models import FOLD_DAYS, FOLLOW_UP, threshold_for_budget
-from .etl_blacklotus import read_prepared, sha256
 from .optimize_blacklotus import WEAK_VENDOR, known_training_feedback, weak_scores
 from .paths import OUTPUTS_DIR
 from .review_queue import Arrival, LoadForecast, Policy, Status, replay
@@ -262,6 +261,8 @@ def report_period(directory, name, period, quantile, results, linked, split_by_i
 
 
 def compare(etl_dir, output_dir):
+    from .etl_blacklotus import read_prepared, sha256
+
     splits, matrices, complaints = read_prepared(etl_dir)
     records = splits["train"] + splits["test"]
     canonical = canonical_decisions(records)

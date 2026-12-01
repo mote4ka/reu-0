@@ -149,8 +149,10 @@ def blend_scores(scores, weights):
     return sum(weight * scores[name] for name, weight in weights.items())
 
 
-def threshold_for_budget(scores, days, limit=REVIEW_LIMIT):
-    target = min(math.floor(EXPECTED_FRAUD_RATE * len(scores)), limit * days)
+def threshold_for_budget(scores, days, limit=REVIEW_LIMIT, *, target_rate=EXPECTED_FRAUD_RATE):
+    if not 0 < target_rate < 1:
+        raise ValueError("Доля кандидатов должна быть строго между 0 и 1")
+    target = min(math.floor(target_rate * len(scores)), limit * days)
     boundary = np.sort(scores)[-target - 1]
     # Exclude ties at the cutoff so the calibration count stays within the target.
     return np.nextafter(boundary, np.inf)

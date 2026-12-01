@@ -38,6 +38,39 @@ class SenderVelocityTest(unittest.TestCase):
         self.assertTrue(math.isnan(feature.observe("a", self.now)))
         self.assertTrue(math.isnan(feature.observe("b", self.now)))
 
+    def test_sparse_start_is_scored_and_a_second_payment_is_visible(self):
+        velocity = SenderVelocity()
+        for value in velocity.observe_scores("", self.now):
+            self.assertTrue(math.isnan(value))
+        personal, first = velocity.observe_scores("a", self.now)
+        expected = 5 / (24 * 60)
+        self.assertTrue(math.isnan(personal))
+        self.assertAlmostEqual(first, -math.sqrt(2 * expected))
+        _, second = velocity.observe_scores("a", self.now + timedelta(minutes=1))
+        self.assertAlmostEqual(second, math.sqrt(2 * (math.log(1 / expected) - 1 + expected)))
+
+    def test_sparse_to_personal_uses_three_events_outside_the_recent_window(self):
+        for count in (1, 2, 3):
+            velocity = SenderVelocity()
+            for days_ago in range(count, 0, -1):
+                velocity.observe_scores("a", self.now - timedelta(days=days_ago))
+            older, sparse = velocity.observe_scores("a", self.now)
+            expected = (count + 1) * timedelta(minutes=5) / timedelta(days=count+1, minutes=-5)
+            result = older if count == 3 else sparse
+            self.assertAlmostEqual(result, -math.sqrt(2 * expected))
+            self.assertTrue(math.isnan(sparse if count == 3 else older))
+
+    def test_sparse_deviance_excludes_future_tied_and_expired_counts(self):
+        velocity = SenderVelocity()
+        velocity.observe_scores("a", self.now + timedelta(minutes=10))
+        velocity.observe_scores("a", self.now)
+        self.assertEqual(velocity.observe_scores("a", self.now)[1],
+                         SenderVelocity().observe_scores("a", self.now)[1])
+        velocity.observe_scores("a", self.now - timedelta(days=29))
+        # With one expired event we have a fully observed 28-day history and zero older events in it.
+        expected = timedelta(minutes=5) / timedelta(days=29, minutes=-5)
+        self.assertAlmostEqual(velocity.observe_scores("a", self.now)[1], -math.sqrt(2 * expected))
+
 
 if __name__ == "__main__":
     unittest.main()

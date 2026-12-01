@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.preprocessing import OneHotEncoder
 from threadpoolctl import threadpool_limits
 
 from .baseline import (
@@ -237,7 +238,7 @@ def validate(train, matrices, complaints_file, train_end):
     return winner, recent[(40, winner)]["top"] > recent[(40, BASELINE)]["top"]
 
 
-def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file):
+def predict_candidate(path, name, train, train_matrix, test_records, test_matrix, complaints_file, *, categories=None):
     if not train or not test_records:
         raise ValueError("Для выгрузки нужны непустые train.csv и test.csv")
     test = canonical_decisions(test_records)
@@ -257,8 +258,18 @@ def predict_candidate(path, name, train, train_matrix, test_records, test_matrix
 
     learner = WEAK_VENDOR if name == BLEND else name
     matrix = train_matrix[learner]
+    evaluation = prediction_matrix(learner)
     mature, labels = known_training_feedback(train, complaints_file, fit_end)
-    reference, score = weak_scores(matrix[:mature], labels, matrix[calibration], prediction_matrix(learner))
+    if categories is not None:
+        train_categories, test_categories = categories
+        encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False).fit(train_categories[:mature])
+        target_categories = np.vstack((test_categories, train_categories[inherited]))
+        matrix = np.column_stack((matrix, encoder.transform(train_categories)))
+        evaluation = np.column_stack((evaluation, encoder.transform(target_categories)))
+        observed = np.isfinite(matrix[:mature]).any(axis=0)
+        matrix = matrix[:, observed]
+        evaluation = evaluation[:, observed]
+    reference, score = weak_scores(matrix[:mature], labels, matrix[calibration], evaluation)
     if name == BLEND:
         forest = train_matrix[FOREST]
         forest_reference, forest_score = isolation_anomalies(forest[:fit_end], forest[calibration], prediction_matrix(FOREST))
