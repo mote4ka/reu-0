@@ -41,3 +41,23 @@ class SenderVelocityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SparseVelocityTest(unittest.TestCase):
+    def test_first_operation_uses_prior_without_looking_ahead(self):
+        now = datetime(2026, 10, 1, 12, tzinfo=timezone.utc)
+        model = SenderVelocity(min_older_events=0)
+        prior_mean = timedelta(minutes=5) / timedelta(days=1)
+        self.assertAlmostEqual(model.observe("a", now), -math.sqrt(2 * prior_mean))
+        burst = model.observe("a", now + timedelta(minutes=1))
+        self.assertGreater(burst, 0)
+        self.assertTrue(math.isnan(model.observe("", now)))
+
+    def test_default_output_preserves_original_formula(self):
+        now = datetime(2026, 10, 1, 12, tzinfo=timezone.utc)
+        old = SenderVelocity()
+        sparse = SenderVelocity(min_older_events=0)
+        for days in (3, 2, 1):
+            old.observe("a", now - timedelta(days=days))
+            sparse.observe("a", now - timedelta(days=days))
+        self.assertEqual(old.observe("a", now), sparse.observe("a", now))

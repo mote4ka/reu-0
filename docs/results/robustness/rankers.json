@@ -1,0 +1,464 @@
+{
+  "seeds": [
+    42017,
+    81031,
+    172039
+  ],
+  "development_seed": 42017,
+  "selected_on_development": "boosting",
+  "accepted_on_both_holdouts": false,
+  "export_variant": "boosting",
+  "warning": "Synthetic scenario scores do not estimate competition F1 or real fraud probability.",
+  "models": {
+    "42017": {
+      "boosting": {
+        "tp": 379,
+        "fp": 226,
+        "fn": 221,
+        "tn": 374,
+        "f1": 0.629045643153527,
+        "precision": 0.6264462809917355,
+        "recall": 0.6316666666666667,
+        "average_precision": 0.7034266859644582,
+        "alert_rate": 0.5041666666666667,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 50
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 329
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 0
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 224
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 2
+          }
+        }
+      },
+      "channel_shrinkage": {
+        "tp": 380,
+        "fp": 231,
+        "fn": 220,
+        "tn": 369,
+        "f1": 0.6275805119735756,
+        "precision": 0.6219312602291326,
+        "recall": 0.6333333333333333,
+        "average_precision": 0.7095781447073974,
+        "alert_rate": 0.5091666666666667,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 56
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 324
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 3
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 225
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 3
+          }
+        }
+      },
+      "forest_15": {
+        "tp": 372,
+        "fp": 259,
+        "fn": 228,
+        "tn": 341,
+        "f1": 0.6043866774979691,
+        "precision": 0.589540412044374,
+        "recall": 0.62,
+        "average_precision": 0.7159249246122323,
+        "alert_rate": 0.5258333333333334,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 40
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 332
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 0
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 257
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 2
+          }
+        }
+      },
+      "forest_30": {
+        "tp": 369,
+        "fp": 285,
+        "fn": 231,
+        "tn": 315,
+        "f1": 0.5885167464114832,
+        "precision": 0.5642201834862385,
+        "recall": 0.615,
+        "average_precision": 0.7076865975254628,
+        "alert_rate": 0.545,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 39
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 330
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 0
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 284
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 1
+          }
+        }
+      }
+    },
+    "81031": {
+      "boosting": {
+        "tp": 342,
+        "fp": 255,
+        "fn": 258,
+        "tn": 345,
+        "f1": 0.5714285714285714,
+        "precision": 0.5728643216080402,
+        "recall": 0.57,
+        "average_precision": 0.6265051617129598,
+        "alert_rate": 0.4975,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 45
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 297
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 253
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 1
+          }
+        }
+      },
+      "channel_shrinkage": {
+        "tp": 340,
+        "fp": 266,
+        "fn": 260,
+        "tn": 334,
+        "f1": 0.5638474295190713,
+        "precision": 0.5610561056105611,
+        "recall": 0.5666666666666667,
+        "average_precision": 0.6311650459537306,
+        "alert_rate": 0.505,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 48
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 292
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 3
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 261
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 2
+          }
+        }
+      },
+      "forest_15": {
+        "tp": 356,
+        "fp": 274,
+        "fn": 244,
+        "tn": 326,
+        "f1": 0.5788617886178862,
+        "precision": 0.5650793650793651,
+        "recall": 0.5933333333333334,
+        "average_precision": 0.6354179539152238,
+        "alert_rate": 0.525,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 40
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 316
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 272
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 1
+          }
+        }
+      },
+      "forest_30": {
+        "tp": 356,
+        "fp": 298,
+        "fn": 244,
+        "tn": 302,
+        "f1": 0.5677830940988836,
+        "precision": 0.5443425076452599,
+        "recall": 0.5933333333333334,
+        "average_precision": 0.6448234112501797,
+        "alert_rate": 0.545,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 42
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 314
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 296
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 1
+          }
+        }
+      }
+    },
+    "172039": {
+      "boosting": {
+        "tp": 358,
+        "fp": 261,
+        "fn": 242,
+        "tn": 339,
+        "f1": 0.5873666940114848,
+        "precision": 0.5783521809369951,
+        "recall": 0.5966666666666667,
+        "average_precision": 0.6489741214677331,
+        "alert_rate": 0.5158333333333334,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 45
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 1
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 312
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 260
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 0
+          }
+        }
+      },
+      "channel_shrinkage": {
+        "tp": 363,
+        "fp": 262,
+        "fn": 237,
+        "tn": 338,
+        "f1": 0.5926530612244898,
+        "precision": 0.5808,
+        "recall": 0.605,
+        "average_precision": 0.6791550445923838,
+        "alert_rate": 0.5208333333333334,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 49
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 1
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 313
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 4
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 257
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 1
+          }
+        }
+      },
+      "forest_15": {
+        "tp": 354,
+        "fp": 280,
+        "fn": 246,
+        "tn": 320,
+        "f1": 0.5737439222042139,
+        "precision": 0.5583596214511041,
+        "recall": 0.59,
+        "average_precision": 0.6505302281955334,
+        "alert_rate": 0.5283333333333333,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 41
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 313
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 279
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 0
+          }
+        }
+      },
+      "forest_30": {
+        "tp": 354,
+        "fp": 295,
+        "fn": 246,
+        "tn": 305,
+        "f1": 0.5668534827862289,
+        "precision": 0.5454545454545454,
+        "recall": 0.59,
+        "average_precision": 0.649069206784485,
+        "alert_rate": 0.5408333333333334,
+        "scenario_counts": {
+          "account_drain": {
+            "rows": 100,
+            "selected": 41
+          },
+          "fraud_normal_looking": {
+            "rows": 100,
+            "selected": 0
+          },
+          "fraud_series": {
+            "rows": 400,
+            "selected": 313
+          },
+          "large_purchase": {
+            "rows": 100,
+            "selected": 1
+          },
+          "legit_series": {
+            "rows": 400,
+            "selected": 294
+          },
+          "ordinary": {
+            "rows": 100,
+            "selected": 0
+          }
+        }
+      }
+    }
+  }
+}

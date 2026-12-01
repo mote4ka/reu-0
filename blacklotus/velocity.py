@@ -16,7 +16,10 @@ PRIOR_EVENTS = 1
 class SenderVelocity:
     """Observe canonical operations in arrival order, using earlier event times."""
 
-    def __init__(self):
+    def __init__(self, *, min_older_events=MIN_OLDER_EVENTS):
+        if not isinstance(min_older_events, int) or min_older_events < 0:
+            raise ValueError("min_older_events must be a nonnegative integer")
+        self.min_older_events = min_older_events
         self._events = defaultdict(list)
 
     def observe(self, sender, event_at):
@@ -31,8 +34,8 @@ class SenderVelocity:
         end = bisect_left(history, event_at, lo=recent_start)
         older_count = recent_start - old_start
         score = math.nan
-        if older_count >= MIN_OLDER_EVENTS:
-            exposure = boundary - max(start, history[0])
+        if older_count >= self.min_older_events:
+            exposure = max(boundary - max(start, history[0]), timedelta()) if history else timedelta()
             expected = (older_count + PRIOR_EVENTS) * (RECENT_WINDOW / (exposure + PRIOR_EXPOSURE))
             count = end - recent_start
             # Signed Poisson deviance measures deviation from the expected count.
