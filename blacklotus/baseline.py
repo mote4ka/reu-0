@@ -311,6 +311,11 @@ def canonical_decisions(records):
     return [record.decision for record in records if record.record_id == record.decision.operation.record_id]
 
 
+def parse_complaint_time(value):
+    parsed = datetime.fromisoformat(value)
+    return parsed.replace(tzinfo=MSK) if parsed.tzinfo is None else parsed.astimezone(MSK)
+
+
 def link_complaints(path, train, train_end, *, follow_up=None, kinds=None):
     return link_complaint_rows(read_rows(path), train, train_end, follow_up=follow_up, kinds=kinds)
 
@@ -330,7 +335,7 @@ def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
         tx_id = text_key(row["transaction_id"])
         client = party_id(row["client_id"])
         try:
-            created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
+            created_at = parse_complaint_time(row["created_at_msk"])
         except ValueError:
             audit["invalid_created_at"] += 1
             continue
@@ -340,15 +345,14 @@ def link_complaint_rows(rows, train, train_end, *, follow_up=None, kinds=None):
         if not tx_id:
             audit["missing_transaction_id"] += 1
             continue
+        try:
+            reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
+        except ValueError:
+            audit["invalid_operation_date"] += 1
+            continue
         candidates = [op for op in by_transaction[tx_id]
-                      if op.event_at <= created_at and (not client or not op.sender or client == op.sender)]
-        if len(candidates) > 1:
-            try:
-                reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
-            except ValueError:
-                audit["invalid_operation_date"] += 1
-                continue
-            candidates = [op for op in candidates if moscow_day(op.event_at) == reported_day]
+                      if moscow_day(op.event_at) == reported_day and op.event_at <= created_at
+                      and not (client and op.sender and client != op.sender)]
         if len(candidates) == 1:
             operation = candidates[0]
             if follow_up is not None and created_at > operation.received_at + follow_up:

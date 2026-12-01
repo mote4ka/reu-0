@@ -99,3 +99,29 @@ class AnalystQueueTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             queue.offer(event("late", 1, 0.9))
         self.assertEqual(queue.offer(event("second", 2, 0.9)).places_before, 1)
+
+
+class PersistentQueueTest(unittest.TestCase):
+    def test_restart_preserves_quota_and_retry_of_claim(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from blacklotus.persistent_queue import PersistentAnalystQueue
+
+        policy = Policy(0.6, None, QUIET)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "queue.sqlite"
+            first = PersistentAnalystQueue(path, policy, limit=1)
+            arrival = event("first", 0, 0.9)
+            original = first.offer(arrival)
+            claimed_at = START + timedelta(minutes=1)
+            self.assertEqual(first.take_next(claimed_at, request_id="claim-1"), original)
+
+            restarted = PersistentAnalystQueue(path, policy, limit=1)
+            self.assertEqual(restarted.offer(arrival), original)
+            self.assertEqual(restarted.take_next(claimed_at, request_id="claim-1"), original)
+            self.assertEqual(restarted.offer(event("second", 2, 0.8)).status, Status.OVER_LIMIT)
+            self.assertIsNone(first.take_next(START + timedelta(minutes=3), request_id="claim-2"))
+            tomorrow = event("third", 4, 0.8, start=START + timedelta(days=1))
+            self.assertEqual(first.offer(tomorrow).status, Status.ADMITTED)
+            self.assertEqual(restarted.offer(tomorrow).places_before, 1)

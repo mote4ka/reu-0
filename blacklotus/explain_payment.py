@@ -37,6 +37,8 @@ def explain(row):
         f"Сумма {amount}. Доля баланса отправителя — {share}.",
         f"Предыдущих операций отправителя за 15 минут — {row['sender_operations_15m'] or 'нет данных'}.",
     ])
+    if row.get("model"):
+        lines.append(f"Модель — {row['model']}.")
     if row["model_uses_vendor"] == "0":
         lines.append("Модель обучена и работает без оценки вендора.")
     elif row["vendor_score_at_arrival"]:

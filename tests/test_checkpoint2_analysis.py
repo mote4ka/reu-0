@@ -112,5 +112,20 @@ class CheckpointHistoryTest(unittest.TestCase):
         np.testing.assert_equal(labels, [True, False])
 
 
+class ComplaintMatchingTest(unittest.TestCase):
+    def test_single_match_still_checks_date_and_timezone(self):
+        from blacklotus.baseline import link_complaint_rows
+
+        decision = Replay({}).process(operation("x", "00", "01", 100, "device"), Counter()).decision
+        valid = {"transaction_id": "x", "client_id": "U_000001", "operation_date": "01.09.2026",
+                 "created_at_msk": "2026-09-02T10:00:00+00:00"}
+        wrong_date = dict(valid, operation_date="15.08.2026")
+        early = utc_iso("2026-09-02T08:00:00Z")
+        late = utc_iso("2026-09-02T12:00:00Z")
+        self.assertEqual(link_complaint_rows([wrong_date], [decision], late)[0], set())
+        self.assertEqual(link_complaint_rows([valid], [decision], early)[0], set())
+        self.assertEqual(link_complaint_rows([valid], [decision], late)[0], {"x"})
+
+
 if __name__ == "__main__":
     unittest.main()

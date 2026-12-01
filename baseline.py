@@ -286,39 +286,9 @@ def canonical_decisions(records):
 
 
 def link_complaints(path, train, train_end, *, follow_up=None):
-    by_transaction = defaultdict(list)
-    for decision in train:
-        op = decision.operation
-        if op.transaction_id:
-            by_transaction[op.transaction_id].append(op)
+    from blacklotus.baseline import link_complaints as match_complaints
 
-    matches = set()
-    audit = Counter()
-    for row in read_rows(path):
-        tx_id = text_key(row["transaction_id"])
-        client = party_id(row["client_id"])
-        created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
-        if created_at > train_end:
-            audit["after_train_cutoff"] += 1
-            continue
-        if not tx_id:
-            audit["missing_transaction_id"] += 1
-            continue
-        candidates = [op for op in by_transaction[tx_id]
-                      if op.event_at <= created_at and (not client or not op.sender or client == op.sender)]
-        if len(candidates) > 1:
-            reported_day = datetime.strptime(row["operation_date"], "%d.%m.%Y").date()
-            candidates = [op for op in candidates if moscow_day(op.event_at) == reported_day]
-        if len(candidates) == 1:
-            operation = candidates[0]
-            if follow_up is not None and created_at > operation.received_at + follow_up:
-                audit["after_follow_up"] += 1
-                continue
-            matches.add(operation.record_id)
-            audit["linked_complaints"] += 1
-        else:
-            audit["unresolved_complaints"] += 1
-    return matches, audit
+    return match_complaints(path, train, train_end, follow_up=follow_up)
 
 
 def choose_threshold(calibration):

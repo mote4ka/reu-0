@@ -34,7 +34,7 @@ class SnapshotTest(unittest.TestCase):
                   "scored_at": "2026-09-01T10:00:30Z"}
         late_vendor = {**vendor, "vendor_score": "0.9", "model_version": "late", "scored_at": "2026-09-01T10:02:00Z"}
         complaint = {"complaint_id": "c1", "transaction_id": "op1", "client_id": "U_000001",
-                     "created_at_msk": "2026-09-02 14:00", "operation_date": "01.09.2026",
+                     "created_at_msk": "2026-09-02T11:00:00+00:00", "operation_date": "01.09.2026",
                      "amount_claimed": "1 000,12", "complaint_type": "не совершал операцию"}
 
         with TemporaryDirectory() as temporary:

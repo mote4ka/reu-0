@@ -148,12 +148,12 @@ def read_features(path, replay, history):
     return records, matrix
 
 
-def weak_scores(train, labels, calibration, evaluation):
+def weak_scores(train, labels, calibration, evaluation, *, unlabeled_weight=1.0):
     positive = np.count_nonzero(labels)
     negative = len(labels) - positive
     if not positive or not negative:
         raise ValueError("Для прогона нужны операции с жалобами и операции без подтверждённой обратной связи")
-    weights = np.where(labels, np.sqrt(negative / positive), 1.0)
+    weights = np.where(labels, np.sqrt(negative / positive), unlabeled_weight)
     model = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=9, learning_rate=0.06,
                                            min_samples_leaf=30, l2_regularization=1.5,
                                            early_stopping=False, random_state=42)
@@ -161,12 +161,12 @@ def weak_scores(train, labels, calibration, evaluation):
     return model.predict_proba(calibration)[:, 1], model.predict_proba(evaluation)[:, 1]
 
 
-def known_training_feedback(train, complaints_file, fit_end):
+def known_training_feedback(train, complaints_file, fit_end, *, follow_up=FOLLOW_UP):
     cutoff = train[fit_end].operation.received_at
-    matured_end = bisect_left(train, cutoff - FOLLOW_UP, hi=fit_end, key=lambda d: d.operation.received_at)
+    matured_end = bisect_left(train, cutoff - follow_up, hi=fit_end, key=lambda d: d.operation.received_at)
     matured = train[:matured_end]
     rows = read_rows(complaints_file) if isinstance(complaints_file, Path) else complaints_file
-    linked, _ = link_complaint_rows(rows, matured, cutoff, follow_up=FOLLOW_UP)
+    linked, _ = link_complaint_rows(rows, matured, cutoff, follow_up=follow_up)
     labels = np.array([d.operation.record_id in linked for d in matured])
     return matured_end, labels
 

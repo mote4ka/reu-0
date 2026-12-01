@@ -1,4 +1,4 @@
-"""Replay the same boosting scores through FIFO and priority review queues."""
+"""Compare FIFO and priority review using the same model scores."""
 
 import argparse
 import csv
@@ -14,20 +14,31 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from .baseline import Decision, MSK, REVIEW_LIMIT, canonical_decisions, link_complaint_rows, moscow_day
+from combined_model import score_ensemble
+from compare_models import collect_model_data
+
+from .baseline import Decision, MSK, REVIEW_LIMIT, Replay, canonical_decisions, link_complaint_rows, moscow_day
 from .checkpoint2_analysis import simulate_queue
 from .compare_models import FOLD_DAYS, FOLLOW_UP, threshold_for_budget
-from .etl_blacklotus import read_prepared, sha256
+from .etl_blacklotus import read_manifest, read_prepared, sha256, snapshot_files
 from .optimize_blacklotus import WEAK_HISTORY, WEAK_VENDOR, known_training_feedback, weak_scores
-from .paths import OUTPUTS_DIR
+from .paths import DATA_DIR, OUTPUTS_DIR
 from .review_queue import Arrival, LoadForecast, Policy, Status, replay
 
 
 DAY = timedelta(days=1)
 WEEK = timedelta(days=FOLD_DAYS)
 STRICT_QUANTILES = (0.25, 0.50, 0.75)
+ENSEMBLE = "Ансамбль 80/20"
+SCENARIOS = (0.0, 0.10, 0.20)
+MISSED_FRAUD_COST = 40_000
+FALSE_HOLD_COST = 10_000
 REVIEW_GROUPS = {(True, True): "both", (True, False): "fifo_only",
                  (False, True): "priority_only", (False, False): "neither"}
+
+
+class InsufficientFeedback(ValueError):
+    """A historical model could not have been trained by its cutoff."""
 
 
 def calendar_days(start, stop):
@@ -81,7 +92,7 @@ class Period:
         return replay(self.arrivals, self.opening.policy(quantile), switch_on=(self.switch_id, policy))
 
 
-def score_period(records, canonical, days, matrix, complaints, start, stop, *, train_count=None, split_at=None):
+def score_period(records, canonical, days, scorer, start, stop, *, train_count=None, split_at=None):
     """Share one fit and one set of scores between policies, including any intraday train/test handover."""
     cal_start = start - WEEK
     history, first, end = (bisect_left(days, day) for day in (cal_start, start, stop))
@@ -95,8 +106,7 @@ def score_period(records, canonical, days, matrix, complaints, start, stop, *, t
         fit = bisect_left(days, days[train_count - 1] - timedelta(days=FOLD_DAYS - 1))
         reference_end = train_count
     reference_start = min(history, fit)
-    mature, labels = known_training_feedback(canonical, complaints, fit)
-    reference, scores = weak_scores(matrix[:mature], labels, matrix[reference_start:reference_end], matrix[first:end])
+    reference, scores = scorer(fit, slice(reference_start, reference_end), slice(first, end))
     week_scores = reference[history - reference_start:first - reference_start]
     reference_days = FOLD_DAYS if train_count is None else len(set(days[fit:reference_end]))
     normal = threshold_for_budget(reference[fit - reference_start:], reference_days)
@@ -128,19 +138,33 @@ def known_complaints(canonical, rows, cutoff):
     return link_complaint_rows(rows, canonical[:end], cutoff, follow_up=FOLLOW_UP)[0]
 
 
-def select_strictness(periods, canonical, complaints, cutoff):
+def net_value(reviewed, with_complaint, assumed_unreported):
+    fraud = with_complaint + (reviewed - with_complaint) * assumed_unreported
+    return round(fraud * MISSED_FRAUD_COST - (reviewed - fraud) * FALSE_HOLD_COST, 2)
+
+
+def summarize_reviews(runs, linked):
+    reviewed = sum(len(run.reviews) for run in runs)
+    hits = sum(len(linked.intersection(run.reviews)) for run in runs)
+    values = {str(rate): net_value(reviewed, hits, rate) for rate in SCENARIOS}
+    return dict(reviewed=reviewed, with_complaint=hits, scenario_value_rub=values)
+
+
+def select_strictness(periods, canonical, complaints, cutoff, assumed_unreported=None):
+    if not periods:
+        return None, []
     if any(midnight(p.stop) + FOLLOW_UP > cutoff for p in periods):
         raise ValueError("Окно жалоб для выбора строгого порога ещё открыто")
     # Freeze all simulated choices before looking up the historical outcomes.
     variants = {q: [p.simulate(q) for p in periods] for q in (None, *STRICT_QUANTILES)}
     linked = known_complaints(canonical, complaints, cutoff)
-    results = []
-    for quantile, runs in variants.items():
-        reviewed = sum(len(run.reviews) for run in runs)
-        hits = sum(len(linked.intersection(run.reviews)) for run in runs)
-        results.append(dict(quantile=quantile, reviewed=reviewed, with_complaint=hits))
-    best = max((row for row in results if row["quantile"] is not None),
-               key=lambda row: (row["with_complaint"], row["reviewed"], -row["quantile"]))
+    results = [dict(quantile=q, **summarize_reviews(runs, linked)) for q, runs in variants.items()]
+    if assumed_unreported is None:
+        best = max(results, key=lambda row: row["with_complaint"])
+    else:
+        best = max(results, key=lambda row: (
+            row["scenario_value_rub"][str(assumed_unreported)], row["with_complaint"],
+        ))
     return best["quantile"], results
 
 
@@ -178,7 +202,7 @@ def daily_rows(period, results, linked, split_by_id):
     return sorted(rows, key=lambda row: (row["day_msk"], row["policy"]))
 
 
-def detail_rows(period, fifo, priority, linked, split_by_id, *, use_vendor):
+def detail_rows(period, fifo, priority, linked, split_by_id, *, model):
     originals = {d.operation.record_id: d for d in period.originals}
     for arrival in period.arrivals:
         key = arrival.canonical_id
@@ -193,7 +217,10 @@ def detail_rows(period, fifo, priority, linked, split_by_id, *, use_vendor):
             duplicate=int(key != arrival.record_id), score=arrival.score, normal_threshold=before.threshold,
             amount_rub=op.amount_rub, balance_share=features.balance_share,
             sender_operations_15m=features.sender_15m if op.sender else None, channel=op.channel,
-            model_uses_vendor=int(use_vendor), vendor_score_at_arrival=features.vendor_score,
+            model=model, above_normal_threshold=int(arrival.score >= before.threshold),
+            submission_is_fraud=(int(arrival.score >= period.calibration.normal)
+                                 if model == ENSEMBLE and split_by_id[arrival.record_id] == "test" else None),
+            model_uses_vendor=int(model == WEAK_VENDOR), vendor_score_at_arrival=features.vendor_score,
             vendor_scored_msk=(features.vendor_scored_at.astimezone(MSK).isoformat()
                                if features.vendor_scored_at else None),
             fifo_status=before.status, priority_status=after.status,
@@ -218,7 +245,7 @@ def write_rows(path, rows):
         writer.writerows(rows)
 
 
-def report_period(directory, name, period, quantile, results, linked, split_by_id, *, use_vendor):
+def report_period(directory, name, period, quantile, results, linked, split_by_id, *, model):
     daily = daily_rows(period, results, linked, split_by_id)
     fifo_rows = [row for row in daily if row["policy"] == "fifo"]
     # Check against the original daily_reviews, independently of our replay's individual decisions.
@@ -237,7 +264,7 @@ def report_period(directory, name, period, quantile, results, linked, split_by_i
 
     peak = max(fifo_rows, key=lambda row: row["candidates"])["day_msk"]
     write_rows(directory / f"{name}_daily.csv", daily)
-    details = detail_rows(period, results["fifo"], results["priority"], linked, split_by_id, use_vendor=use_vendor)
+    details = detail_rows(period, results["fifo"], results["priority"], linked, split_by_id, model=model)
     first = next(details)
     with (
         (directory / f"{name}_decisions.csv").open("w", encoding="utf-8", newline="") as full,
@@ -269,30 +296,71 @@ def report_period(directory, name, period, quantile, results, linked, split_by_i
     )
 
 
-def compare(etl_dir, output_dir, *, use_vendor=True):
-    model = WEAK_VENDOR if use_vendor else WEAK_HISTORY
+def compare(etl_dir, output_dir, *, model=ENSEMBLE, data_dir=DATA_DIR, assumed_unreported=None,
+            training_follow_up=FOLLOW_UP, unlabeled_weight=1.0):
     splits, matrices, complaints = read_prepared(etl_dir)
     records = splits["train"] + splits["test"]
     canonical = canonical_decisions(records)
     days = [moscow_day(d.operation.received_at) for d in canonical]
-    matrix = np.vstack((matrices["train"][model], matrices["test"][model]))
     split_by_id = {record.record_id: split for split, rows in splits.items() for record in rows}
 
+    if model == ENSEMBLE:
+        filenames = ("train.csv", "test.csv")
+        manifest = read_manifest(etl_dir)
+        if snapshot_files(data_dir, filenames) != {name: manifest["inputs"][name] for name in filenames}:
+            raise ValueError("train.csv и test.csv должны совпадать с входами снимка ETL")
+        source_replay = Replay({})
+        _, train_features = collect_model_data(data_dir / "train.csv", source_replay)
+        _, test_features = collect_model_data(data_dir / "test.csv", source_replay)
+        features = {name: np.vstack((train_features[name], test_features[name])) for name in train_features}
+
+        def scorer(fit, reference, evaluation):
+            earlier = slice(reference.start, fit)
+            inputs = {name: np.concatenate((matrix[earlier], matrix[evaluation])) for name, matrix in features.items()}
+            ref, values = score_ensemble(features, slice(0, fit), slice(fit, reference.stop), inputs)
+            before_fit = fit - reference.start
+            # The morning threshold can need scores for an extra day before the submission reference.
+            return np.concatenate((values[:before_fit], ref)), values[before_fit:]
+
+    else:
+        matrix = np.vstack((matrices["train"][model], matrices["test"][model]))
+
+        def scorer(fit, reference, evaluation):
+            mature, labels = known_training_feedback(canonical, complaints, fit, follow_up=training_follow_up)
+            if not labels.any() or labels.all():
+                raise InsufficientFeedback(f"На {days[fit]} недостаточно известных жалоб для обучения")
+            return weak_scores(matrix[:mature], labels, matrix[reference], matrix[evaluation],
+                               unlabeled_weight=unlabeled_weight)
+
     def period(start, stop, *, test_stream=False):
-        return score_period(records, canonical, days, matrix, complaints, start, stop,
-                            train_count=len(matrices["train"][model]) if test_stream else None,
+        return score_period(records, canonical, days, scorer, start, stop,
+                            train_count=len(matrices["train"][WEAK_HISTORY]) if test_stream else None,
                             split_at=len(splits["train"]) if test_stream else None)
 
     train_end = splits["train"][-1].received_at
     holdout_stop = moscow_day(train_end - FOLLOW_UP)
-    holdout_start = holdout_stop - WEEK
-    dev_stop = holdout_start - FOLLOW_UP
     first_test = splits["test"][0].received_at
     test_end = splits["test"][-1].received_at
+    weekly = []
     with threadpool_limits(limits=1):
-        dev = [period(dev_stop - 2 * WEEK, dev_stop - WEEK), period(dev_stop - WEEK, dev_stop)]
-        quantile, candidates = select_strictness(dev, canonical, complaints, midnight(holdout_start))
-        validation = period(holdout_start, holdout_stop)
+        for offset in (2, 1, 0):
+            stop = holdout_stop - offset * WEEK
+            start = stop - WEEK
+            dev_stop = start - FOLLOW_UP
+            dev = []
+            for dev_start in (dev_stop - 2 * WEEK, dev_stop - WEEK):
+                try:
+                    dev.append(period(dev_start, dev_start + WEEK))
+                except InsufficientFeedback as error:
+                    print(f"Калибровка {dev_start} пропущена. {error}")
+            quantile, candidates = select_strictness(dev, canonical, complaints, midnight(start), assumed_unreported)
+            validation = period(start, stop)
+            linked = known_complaints(canonical, complaints, midnight(stop) + FOLLOW_UP)
+            validation_results = {"fifo": validation.simulate(), "priority": validation.simulate(quantile)}
+            for policy, run in validation_results.items():
+                weekly.append(dict(start=start, stop_exclusive=stop, policy=policy,
+                                   strict_quantile=quantile if policy == "priority" else None, tuning_weeks=len(dev),
+                                   **summarize_reviews([run], linked)))
         test = period(moscow_day(first_test), moscow_day(test_end) + DAY, test_stream=True)
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -302,18 +370,25 @@ def compare(etl_dir, output_dir, *, use_vendor=True):
         metadata = dict(
             model=model, limit=REVIEW_LIMIT, timezone="Europe/Moscow", strict_quantile=quantile, tuning=candidates,
             tuning_periods=[[str(p.start), str(p.stop)] for p in dev],
-            tuning_feedback_cutoff=midnight(holdout_start).isoformat(),
+            tuning_feedback_cutoff=midnight(validation.start).isoformat(),
+            assumed_unreported=assumed_unreported, missed_fraud_cost_rub=MISSED_FRAUD_COST,
+            false_hold_cost_rub=FALSE_HOLD_COST,
+            training_follow_up_hours=training_follow_up.total_seconds() / 3600 if model != ENSEMBLE else None,
+            unlabeled_weight=unlabeled_weight if model != ENSEMBLE else None,
             validation_feedback_cutoff=(midnight(holdout_stop) + FOLLOW_UP).isoformat(),
             first_test_received_msk=first_test.astimezone(MSK).isoformat(),
             last_test_received_msk=test_end.astimezone(MSK).isoformat(),
             etl_manifest_sha256=sha256(etl_dir / "manifest.json"),
         )
-        for name, data in (("validation", validation), ("test", test)):
-            results = {"fifo": data.simulate(), "priority": data.simulate(quantile)}
-            linked = None
-            if name == "validation":
-                linked = known_complaints(canonical, complaints, midnight(holdout_stop) + FOLLOW_UP)
-            metadata[name] = report_period(staging, name, data, quantile, results, linked, split_by_id, use_vendor=use_vendor)
+        write_rows(staging / "weekly.csv", (
+            {**{key: value for key, value in row.items() if key != "scenario_value_rub"},
+             **{f"net_rub_at_{rate}": value for rate, value in row["scenario_value_rub"].items()}}
+            for row in weekly
+        ))
+        metadata["validation"] = report_period(staging, "validation", validation, quantile,
+                                               validation_results, linked, split_by_id, model=model)
+        test_results = {"fifo": test.simulate(), "priority": test.simulate(quantile)}
+        metadata["test"] = report_period(staging, "test", test, quantile, test_results, None, split_by_id, model=model)
         manifest = staging / "experiment.json"
         metadata["files"] = {p.name: sha256(p) for p in sorted(staging.glob("*.csv"))}
         manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -335,6 +410,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--etl-dir", type=Path, default=OUTPUTS_DIR / "etl")
     parser.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "analyst-queue")
-    parser.add_argument("--without-vendor", action="store_true", help="Обучить и проверить модель на собственных признаках")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--boosting", action="store_true", help="Проверить бустинг с оценкой вендора")
+    models.add_argument("--without-vendor", action="store_true", help="Проверить бустинг на собственных признаках")
+    parser.add_argument("--assumed-unreported", type=float, choices=SCENARIOS,
+                        help="Выбирать политику по сценарию ожидаемых потерь")
+    parser.add_argument("--training-follow-up-hours", type=int, choices=(24, 48, 72), default=72)
+    parser.add_argument("--unlabeled-weight", type=float, choices=(0.25, 0.5, 1.0), default=1.0)
     args = parser.parse_args()
-    compare(args.etl_dir, args.output_dir, use_vendor=not args.without_vendor)
+    model = WEAK_VENDOR if args.boosting else WEAK_HISTORY if args.without_vendor else ENSEMBLE
+    if model == ENSEMBLE and (args.training_follow_up_hours != 72 or args.unlabeled_weight != 1.0):
+        parser.error("Окно обучения и вес неразмеченных доступны для бустинга")
+    compare(args.etl_dir, args.output_dir, model=model, data_dir=args.data_dir,
+            assumed_unreported=args.assumed_unreported, training_follow_up=timedelta(hours=args.training_follow_up_hours),
+            unlabeled_weight=args.unlabeled_weight)

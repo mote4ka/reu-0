@@ -17,6 +17,18 @@ from compare_models import (
 from isolation_forest import isolation_anomalies, write_predictions
 
 
+def score_ensemble(features, fit, calibration, evaluation):
+    comparable_calibration = {}
+    comparable_evaluation = {}
+    for name, model in ((FOREST, isolation_anomalies), (SHARED_AUTOENCODER, autoencoder_anomalies)):
+        matrix = features[name]
+        reference, scores = model(matrix[fit], matrix[calibration], evaluation[name])
+        comparable_calibration[name] = rarity(reference, reference)
+        comparable_evaluation[name] = rarity(reference, scores)
+    return (blend_scores(comparable_calibration, ENSEMBLE_WEIGHTS),
+            blend_scores(comparable_evaluation, ENSEMBLE_WEIGHTS))
+
+
 def generate_submission(data_dir, output):
     replay = Replay({})
     train_records, train_features = collect_model_data(data_dir / "train.csv", replay)
@@ -38,18 +50,11 @@ def generate_submission(data_dir, output):
     history_indices = [i for i, d in enumerate(train) if d.operation.record_id in first_seen_in_train]
     targets = test + [train[i] for i in history_indices]
 
-    comparable_calibration = {}
-    comparable_test = {}
-    for name, model in ((FOREST, isolation_anomalies), (SHARED_AUTOENCODER, autoencoder_anomalies)):
-        matrix = train_features[name]
-        earlier = matrix[history_indices]
-        operations = np.vstack((test_features[name], earlier)) if test else earlier
-        calibration_scores, test_scores = model(matrix[:split], matrix[split:], operations)
-        comparable_calibration[name] = rarity(calibration_scores, calibration_scores)
-        comparable_test[name] = rarity(calibration_scores, test_scores)
-
-    calibration = blend_scores(comparable_calibration, ENSEMBLE_WEIGHTS)
-    scores = blend_scores(comparable_test, ENSEMBLE_WEIGHTS)
+    evaluation = {}
+    for name in (FOREST, SHARED_AUTOENCODER):
+        earlier = train_features[name][history_indices]
+        evaluation[name] = np.vstack((test_features[name], earlier)) if test else earlier
+    calibration, scores = score_ensemble(train_features, slice(0, split), slice(split, None), evaluation)
     threshold = threshold_for_budget(calibration, len(set(train_days[split:])))
     positives = {d.operation.record_id for d, score in zip(targets, scores, strict=True) if score >= threshold}
     write_predictions(output, test_records, positives)

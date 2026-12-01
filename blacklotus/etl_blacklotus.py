@@ -16,14 +16,14 @@ import numpy as np
 
 from .baseline import (
     CARD_CHANNELS, CITY_ALIASES, MSK, RUB_RATES, RUBLE_SUFFIX, TYPES, Decision, Features, Operation, Replay,
-    ScoredRecord, clean_operation, currency_code, parse_vendor_row, party_id, text_key,
+    ScoredRecord, clean_operation, currency_code, parse_complaint_time, parse_vendor_row, party_id, text_key,
 )
 from .isolation_forest import operation_features
 from .optimize_blacklotus import MODEL_FEATURE_COLUMNS, WEAK_HISTORY, WEAK_VENDOR, ExtendedHistory, known_ip
 from .paths import DATA_DIR, OUTPUTS_DIR, PROJECT_ROOT
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 INPUT_FILES = ("train.csv", "test.csv", "vendor_scores.csv", "complaints.csv")
 TRANSFORM_FILES = (
     "blacklotus/etl_blacklotus.py", "blacklotus/baseline.py", "blacklotus/isolation_forest.py",
@@ -147,7 +147,7 @@ def write_complaints(path, writer):
     for i, row in read_source(path, COMPLAINT_COLUMNS):
         key = text_key(row["transaction_id"])
         try:
-            created_at = datetime.fromisoformat(row["created_at_msk"]).replace(tzinfo=MSK)
+            created_at = parse_complaint_time(row["created_at_msk"])
         except ValueError:
             created_at = None
         try:
